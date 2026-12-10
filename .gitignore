@@ -1,0 +1,22 @@
+build/
+out/
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+# 完全解析の表など、生成される大きなデータ
+data/
+# Visual Studio
+.vs/
+*.user
+
+# Web GUI
+web/frontend/node_modules/
+python/dobutsu/web/static/
+
+# ローカルの設定・ビルドされた拡張モジュール
+.claude/
+*.pyd
+*.so
+

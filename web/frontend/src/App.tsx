@@ -166,7 +166,9 @@ export default function App() {
         <h1>🦁 動物将棋 AI Lab</h1>
         <span className="muted small">
           {backendInfo.mode === "browser"
-            ? "ブラウザ版：C++のエンジンを WebAssembly で動かしています（完全解析のAIはローカル版のみ）"
+            ? (backendInfo.perfectOnline
+              ? "ブラウザ版：C++のエンジンを WebAssembly で動かしています。完全解析は Google ドライブ上の表を GAS 経由で引きます"
+              : "ブラウザ版：C++のエンジンを WebAssembly で動かしています（完全解析のAIはローカル版のみ）")
             : `完全解析: ${{ ready: "読み込み済み", loading: "読み込み中…", missing: "表がありません（uv run dobutsu-solve）", error: "読み込み失敗" }[status?.perfect ?? "missing"]}`}
         </span>
       </header>

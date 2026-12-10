@@ -45,6 +45,9 @@ jobs:
 
       - name: Build site
         working-directory: web/frontend
+        env:
+          # 完全解析の表を引く GAS の Web アプリの URL（リポジトリの変数 PERFECT_API_URL）。空なら Perfect は出さない
+          VITE_PERFECT_API: ${{ vars.PERFECT_API_URL }}
         run: |
           npm ci
           npm run build:pages

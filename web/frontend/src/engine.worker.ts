@@ -7,7 +7,7 @@ const ready = createDobutsu().then((m) => {
   return m;
 });
 
-self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think" | "analyze"; args: (string | number)[] }>) => {
+self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think" | "analyze" | "children"; args: (string | number)[] }>) => {
   const { id, method, args } = ev.data;
   try {
     const m = await ready;

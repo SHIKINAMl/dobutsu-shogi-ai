@@ -5,6 +5,7 @@
 // 結果はすべて JSON 文字列で返す。画面側の型は web/frontend/src/types.ts と同じ形。
 #include <emscripten/bind.h>
 
+#include <cstdio>
 #include <random>
 #include <sstream>
 #include <string>
@@ -193,6 +194,44 @@ std::string analyze(const std::string& start, const std::string& moves, int dept
   }
 }
 
+std::string hex_key(uint64_t k) {
+  char buf[17];
+  std::snprintf(buf, sizeof(buf), "%016llx", static_cast<unsigned long long>(k));
+  return buf;
+}
+
+/**
+ * 完全解析の表を引くための情報: 今の局面と、合法手それぞれの子局面の正規化キー（16進）。
+ * 子局面で決着する手は terminal に勝敗（指した側から見て "win" / "loss"）を入れる（表を引かなくてよい）。
+ */
+std::string children(const std::string& start, const std::string& moves) {
+  try {
+    const Game g = make_game(start, moves);
+    const Position& p = g.position();
+    std::ostringstream o;
+    o << "{\"key\":" << q(hex_key(p.canonical_key())) << ",\"moves\":[";
+    if (!g.is_over()) {
+      bool first = true;
+      for (Move m : p.legal_moves()) {
+        const Position c = p.after(m);
+        o << (first ? "" : ",") << "{\"move\":" << q(m.to_string()) << ",\"key\":" << q(hex_key(c.canonical_key()))
+          << ",\"terminal\":";
+        if (c.is_terminal()) {
+          o << q(c.status() == win_for(p.side_to_move()) ? "win" : "loss");
+        } else {
+          o << "null";
+        }
+        o << ",\"repetition_loss\":" << (g.would_lose_by_repetition(m) ? "true" : "false") << "}";
+        first = false;
+      }
+    }
+    o << "]}";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
 void seed(unsigned s) { rng().seed(s); }
 
 }  // namespace
@@ -201,5 +240,6 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("state", &state);
   emscripten::function("think", &think);
   emscripten::function("analyze", &analyze);
+  emscripten::function("children", &children);
   emscripten::function("seed", &seed);
 }

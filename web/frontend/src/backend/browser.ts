@@ -6,11 +6,13 @@ import type {
   AgentSpec, AiInfo, Analysis, GameState, MoveAnalysis, PlayerSpec, Review, ServerStatus, Side,
 } from "../types";
 
-export const backendInfo: { mode: "server" | "browser" } = { mode: "browser" };
+import { PERFECT_API, selectPerfectMove, type ChildInfo } from "./perfectOnline";
+
+export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean } = { mode: "browser", perfectOnline: !!PERFECT_API };
 
 // ---------- Worker の呼び出し ----------
 
-type Method = "state" | "think" | "analyze";
+type Method = "state" | "think" | "analyze" | "children";
 
 class EngineWorker {
   private worker = new Worker(new URL("../engine.worker.ts", import.meta.url), { type: "module" });
@@ -57,6 +59,18 @@ const AGENTS: AgentSpec[] = [
     ],
     needs_perfect_table: false, available: true,
   },
+  // 完全解析の表を Google ドライブ + GAS で引く（PERFECT_API が設定されているときだけ）
+  ...(PERFECT_API ? [
+    {
+      kind: "teacher", label: "指導用AI（完全解析・オンライン）", description: "完全解析をもとに、最善手を指す確率を調整できる。1手ごとにサーバーへ問い合わせる。",
+      params: [{ name: "accuracy", label: "最善手を指す確率", type: "float" as const, default: 0.7, min: 0, max: 1, step: 0.05 }],
+      needs_perfect_table: true, available: true,
+    },
+    {
+      kind: "perfect", label: "Perfect（完全解析・オンライン）", description: "全局面の解析結果を引いて、つねに最善手を指す。1手ごとにサーバーへ問い合わせる。",
+      params: [], needs_perfect_table: true, available: true,
+    },
+  ] : []),
 ];
 
 function agentName(p: PlayerSpec): string {
@@ -66,6 +80,7 @@ function agentName(p: PlayerSpec): string {
   switch (p.kind) {
     case "minimax": return `minimax(d${d ?? 3})`;
     case "alphabeta": return t > 0 ? `alphabeta(${t}s)` : `alphabeta(d${d ?? 6})`;
+    case "teacher": return `teacher(${Math.round(Number(p.params?.accuracy ?? 0.7) * 100)}%)`;
     default: return p.kind ?? "AI";
   }
 }
@@ -138,8 +153,17 @@ async function runAi(s: Session) {
       s.thinking = true;
       emit(s);
       const t0 = performance.now();
-      const r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
-        "think", s.start, s.moves.join(" "), p.kind ?? "", Number(p.params?.depth ?? 6), Number(p.params?.time_limit ?? 0));
+      let r: AiInfo & { move?: string; error?: string };
+      if (p.kind === "perfect" || p.kind === "teacher") {
+        const c = await engine().aux.call<{ moves: ChildInfo[]; error?: string }>("children", s.start, s.moves.join(" "));
+        if (c.error) throw new Error(c.error);
+        const accuracy = p.kind === "perfect" ? 1 : Number(p.params?.accuracy ?? 0.7);
+        const sel = await selectPerfectMove(c.moves, accuracy);
+        r = { ...sel.info, move: sel.move, seconds: (performance.now() - t0) / 1000 };
+      } else {
+        r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
+          "think", s.start, s.moves.join(" "), p.kind ?? "", Number(p.params?.depth ?? 6), Number(p.params?.time_limit ?? 0));
+      }
       if (bothAi(s)) {
         const rest = s.aiDelay * 1000 - (performance.now() - t0);
         if (rest > 0) await sleep(rest);

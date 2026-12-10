@@ -19,7 +19,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return res.json() as Promise<T>;
 }
 
-export const backendInfo: { mode: "server" | "browser" } = { mode: "server" };
+export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean } = { mode: "server", perfectOnline: false };
 
 export const api = {
   status: () => request<ServerStatus>("GET", "/api/status"),

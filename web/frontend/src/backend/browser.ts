@@ -1,0 +1,265 @@
+// ブラウザ版（GitHub Pages）のバックエンド。
+// サーバー版（server.ts）と同じ関数を持ち、中身は C++ エンジンを WebAssembly にしたものを
+// Web Worker で動かす。AI の思考用と、状態計算・解析用に Worker を2つ使う（解析で AI が止まらないように）。
+
+import type {
+  AgentSpec, AiInfo, Analysis, GameState, MoveAnalysis, PlayerSpec, Review, ServerStatus, Side,
+} from "../types";
+
+export const backendInfo: { mode: "server" | "browser" } = { mode: "browser" };
+
+// ---------- Worker の呼び出し ----------
+
+type Method = "state" | "think" | "analyze";
+
+class EngineWorker {
+  private worker = new Worker(new URL("../engine.worker.ts", import.meta.url), { type: "module" });
+  private nextId = 1;
+  private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+
+  constructor() {
+    this.worker.onmessage = (ev: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
+      const p = this.pending.get(ev.data.id);
+      if (!p) return;
+      this.pending.delete(ev.data.id);
+      if (ev.data.error) p.reject(new Error(ev.data.error));
+      else p.resolve(ev.data.result);
+    };
+  }
+
+  call<T>(method: Method, ...args: (string | number)[]): Promise<T> {
+    const id = this.nextId++;
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      this.worker.postMessage({ id, method, args });
+    });
+  }
+}
+
+let workers: { ai: EngineWorker; aux: EngineWorker } | null = null;
+const engine = () => (workers ??= { ai: new EngineWorker(), aux: new EngineWorker() });
+
+// ---------- AI の一覧（完全解析を使うAIはローカル版のみ）----------
+
+const AGENTS: AgentSpec[] = [
+  { kind: "random", label: "ランダム", description: "合法手からランダムに選ぶ。いちばん弱い。", params: [], needs_perfect_table: false, available: true },
+  { kind: "greedy", label: "1手読み", description: "1手先だけを評価関数で比べる。", params: [], needs_perfect_table: false, available: true },
+  {
+    kind: "minimax", label: "Minimax", description: "決めた深さまで、すべての手を読む（枝刈りなし）。",
+    params: [{ name: "depth", label: "読む深さ", type: "int", default: 3, min: 1, max: 5, step: 1 }],
+    needs_perfect_table: false, available: true,
+  },
+  {
+    kind: "alphabeta", label: "AlphaBeta", description: "αβ探索。置換表・手の並べ替え・静止探索つき。",
+    params: [
+      { name: "depth", label: "読む深さ", type: "int", default: 6, min: 1, max: 16, step: 1 },
+      { name: "time_limit", label: "1手の時間（秒、0で無制限）", type: "float", default: 0, min: 0, max: 5, step: 0.1 },
+    ],
+    needs_perfect_table: false, available: true,
+  },
+];
+
+function agentName(p: PlayerSpec): string {
+  if (p.type === "human") return "人";
+  const d = p.params?.depth;
+  const t = Number(p.params?.time_limit ?? 0);
+  switch (p.kind) {
+    case "minimax": return `minimax(d${d ?? 3})`;
+    case "alphabeta": return t > 0 ? `alphabeta(${t}s)` : `alphabeta(d${d ?? 6})`;
+    default: return p.kind ?? "AI";
+  }
+}
+
+// ---------- 1局ぶんの状態 ----------
+
+type EngineState = Pick<GameState, "position" | "positions" | "moves" | "ply" | "legal_moves" | "result" | "end_reason" | "repetition_warning">;
+
+interface Session {
+  id: string;
+  start: string;
+  moves: string[];
+  players: Record<Side, PlayerSpec>;
+  aiInfo: (AiInfo | null)[];
+  thinking: boolean;
+  paused: boolean;
+  version: number;
+  error: string | null;
+  aiDelay: number;
+  engine: EngineState | null;
+  listeners: Set<(s: GameState) => void>;
+  running: boolean;
+}
+
+const sessions = new Map<string, Session>();
+
+function snapshot(s: Session): GameState {
+  const e = s.engine!;
+  return {
+    id: s.id, version: s.version, ...e,
+    players: {
+      sente: { ...s.players.sente, name: agentName(s.players.sente) },
+      gote: { ...s.players.gote, name: agentName(s.players.gote) },
+    },
+    thinking: s.thinking, paused: s.paused, ai_info: s.aiInfo, error: s.error,
+  };
+}
+
+async function refresh(s: Session): Promise<GameState> {
+  const e = await engine().aux.call<EngineState & { error?: string }>("state", s.start, s.moves.join(" "));
+  if (e.error) throw new Error(e.error);
+  s.engine = e;
+  return emit(s);
+}
+
+function emit(s: Session): GameState {
+  const st = snapshot(s);
+  s.listeners.forEach((f) => f(st));
+  return st;
+}
+
+function get(id: string): Session {
+  const s = sessions.get(id);
+  if (!s) throw new Error("対局が見つかりません");
+  return s;
+}
+
+const bothAi = (s: Session) => s.players.sente.type === "ai" && s.players.gote.type === "ai";
+const aiToMove = (s: Session) =>
+  !!s.engine && s.engine.result === "ongoing" && s.players[s.engine.position.side_to_move].type === "ai";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function runAi(s: Session) {
+  if (s.running) return;
+  s.running = true;
+  try {
+    while (aiToMove(s) && !s.paused) {
+      const version = s.version;
+      const p = s.players[s.engine!.position.side_to_move];
+      s.thinking = true;
+      emit(s);
+      const t0 = performance.now();
+      const r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
+        "think", s.start, s.moves.join(" "), p.kind ?? "", Number(p.params?.depth ?? 6), Number(p.params?.time_limit ?? 0));
+      if (bothAi(s)) {
+        const rest = s.aiDelay * 1000 - (performance.now() - t0);
+        if (rest > 0) await sleep(rest);
+      }
+      if (s.version !== version) continue; // 思考中に待った・対局者の変更があった
+      if (r.error || !r.move) {
+        s.error = `${agentName(p)}: ${r.error ?? "no move"}`;
+        break;
+      }
+      s.moves.push(r.move);
+      s.aiInfo.push({ score: r.score, depth: r.depth, nodes: r.nodes, seconds: r.seconds, pv: r.pv });
+      s.version++;
+      s.thinking = false;
+      await refresh(s);
+    }
+  } catch (e) {
+    s.error = e instanceof Error ? e.message : String(e);
+  } finally {
+    s.running = false;
+    s.thinking = false;
+    if (s.engine) emit(s);
+  }
+}
+
+// ---------- サーバー版と同じ関数 ----------
+
+export const api = {
+  status: async (): Promise<ServerStatus> => ({ perfect: "missing", perfect_error: null }),
+  agents: async (): Promise<AgentSpec[]> => AGENTS,
+
+  newGame: async (sente: PlayerSpec, gote: PlayerSpec, aiDelay: number, start?: string): Promise<GameState> => {
+    for (const p of [sente, gote]) {
+      if (p.type === "ai" && !AGENTS.some((a) => a.kind === p.kind)) throw new Error(`ブラウザ版では使えないAIです: ${p.kind}`);
+    }
+    const s: Session = {
+      id: Math.random().toString(36).slice(2, 14), start: start ?? "", moves: [], players: { sente, gote },
+      aiInfo: [], thinking: false, paused: false, version: 0, error: null, aiDelay, engine: null,
+      listeners: new Set(), running: false,
+    };
+    sessions.set(s.id, s);
+    const st = await refresh(s);
+    void runAi(s);
+    return st;
+  },
+
+  move: async (id: string, move: string): Promise<GameState> => {
+    const s = get(id);
+    if (!s.engine || s.engine.result !== "ongoing") throw new Error("対局は終わっています");
+    if (s.players[s.engine.position.side_to_move].type !== "human") throw new Error("いまはAIの手番です");
+    if (!s.engine.legal_moves.includes(move)) throw new Error(`不正な手です: ${move}`);
+    s.moves.push(move);
+    s.aiInfo.push(null);
+    s.version++;
+    const st = await refresh(s);
+    void runAi(s);
+    return st;
+  },
+
+  undo: async (id: string, plies?: number): Promise<GameState> => {
+    const s = get(id);
+    if (s.moves.length > 0) {
+      if (plies === undefined) {
+        s.moves.pop();
+        if (!bothAi(s)) {
+          // 人の手番まで戻す（手番は手数の偶奇で決まる。開始局面の手番から数える）
+          const startSide: Side = s.engine!.positions[0].split(" ")[1] === "b" ? "sente" : "gote";
+          const sideAt = (ply: number): Side => (ply % 2 === 0 ? startSide : startSide === "sente" ? "gote" : "sente");
+          while (s.moves.length > 0 && s.players[sideAt(s.moves.length)].type === "ai") s.moves.pop();
+        }
+      } else {
+        s.moves.splice(Math.max(0, s.moves.length - plies));
+      }
+      s.aiInfo.splice(s.moves.length);
+      if (bothAi(s)) s.paused = true;
+      s.version++;
+    }
+    s.error = null;
+    const st = await refresh(s);
+    void runAi(s);
+    return st;
+  },
+
+  setPlayers: async (id: string, players: { sente?: PlayerSpec; gote?: PlayerSpec }): Promise<GameState> => {
+    const s = get(id);
+    s.players = { ...s.players, ...players };
+    s.version++;
+    s.error = null;
+    const st = emit(s);
+    void runAi(s);
+    return st;
+  },
+
+  pause: async (id: string, paused: boolean): Promise<GameState> => {
+    const s = get(id);
+    s.paused = paused;
+    s.version++;
+    const st = emit(s);
+    void runAi(s);
+    return st;
+  },
+
+  analysis: async (id: string, ply: number, depth: number): Promise<Analysis> => {
+    const s = get(id);
+    const p = Math.max(0, Math.min(ply, s.moves.length));
+    const rows = await engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>(
+      "analyze", s.start, s.moves.slice(0, p).join(" "), Math.max(1, Math.min(depth, 10)));
+    rows.sort((a, b) => b.score - a.score);
+    const moves: MoveAnalysis[] = rows.map((r) => ({
+      move: r.move, search_score: r.score, repetition_loss: r.repetition_loss, perfect: null, best: r.score === rows[0].score,
+    }));
+    return { ply: p, perfect_available: false, position: null, moves };
+  },
+
+  review: async (_id: string): Promise<Review> => ({ available: false, points: [], mistakes: [] }),
+};
+
+export function subscribe(id: string, onState: (s: GameState) => void): () => void {
+  const s = sessions.get(id);
+  if (!s) return () => {};
+  s.listeners.add(onState);
+  if (s.engine) onState(snapshot(s));
+  return () => s.listeners.delete(onState);
+}

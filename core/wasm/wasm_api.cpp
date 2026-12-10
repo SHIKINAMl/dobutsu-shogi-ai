@@ -1,0 +1,205 @@
+// ブラウザ版（GitHub Pages）のための入口。Emscripten で WebAssembly にビルドする。
+//
+// 対局の状態は JavaScript 側が「開始局面 + 指し手の列」として持ち、
+// 呼び出しのたびに Game を作り直す（数十手なら一瞬で、状態の食い違いが起きない）。
+// 結果はすべて JSON 文字列で返す。画面側の型は web/frontend/src/types.ts と同じ形。
+#include <emscripten/bind.h>
+
+#include <random>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "dobutsu/eval.hpp"
+#include "dobutsu/game.hpp"
+#include "dobutsu/position.hpp"
+#include "dobutsu/search.hpp"
+
+using namespace dobutsu;
+
+namespace {
+
+Searcher& searcher() {
+  static Searcher s(18);  // 置換表 2^18 エントリ（約4MB）
+  return s;
+}
+
+std::mt19937& rng() {
+  static std::mt19937 r(12345);
+  return r;
+}
+
+Game make_game(const std::string& start, const std::string& moves) {
+  Game g(start.empty() ? Position::initial() : Position::from_string(start));
+  std::istringstream in(moves);
+  std::string m;
+  while (in >> m) g.play(Move::parse(m));
+  return g;
+}
+
+std::string q(const std::string& s) { return "\"" + s + "\""; }
+const char* side(Color c) { return c == SENTE ? "sente" : "gote"; }
+const char* status_name(Status s) {
+  return s == Status::ONGOING ? "ongoing" : s == Status::SENTE_WIN ? "sente_win" : "gote_win";
+}
+const char* reason_name(EndReason r) {
+  switch (r) {
+    case EndReason::CATCH: return "catch";
+    case EndReason::TRY: return "try";
+    case EndReason::REPETITION: return "repetition";
+    default: return "none";
+  }
+}
+
+std::string position_json(const Position& p) {
+  std::ostringstream o;
+  o << "{\"sfen\":" << q(p.to_string()) << ",\"board\":[";
+  for (int r = 0; r < kRows; ++r) {
+    o << (r ? ",[" : "[");
+    for (int c = 0; c < kCols; ++c) {
+      if (c) o << ",";
+      const Cell x = p.cell(make_square(r, c));
+      if (x == kEmpty) {
+        o << "null";
+      } else {
+        o << "{\"piece\":\"" << piece_letter(cell_type(x)) << "\",\"owner\":\"" << side(cell_color(x)) << "\"}";
+      }
+    }
+    o << "]";
+  }
+  o << "],\"hands\":{";
+  for (Color c : {SENTE, GOTE}) {
+    o << (c == SENTE ? "" : ",") << q(side(c)) << ":{\"C\":" << p.hand(c, CHICK) << ",\"G\":" << p.hand(c, GIRAFFE)
+      << ",\"E\":" << p.hand(c, ELEPHANT) << "}";
+  }
+  o << "},\"side_to_move\":" << q(side(p.side_to_move())) << ",\"status\":" << q(status_name(p.status())) << "}";
+  return o.str();
+}
+
+std::string moves_json(const std::vector<Move>& ms) {
+  std::string s = "[";
+  for (size_t i = 0; i < ms.size(); ++i) s += (i ? "," : "") + q(ms[i].to_string());
+  return s + "]";
+}
+
+std::string error_json(const std::exception& e) { return std::string("{\"error\":") + q(e.what()) + "}"; }
+
+// ---- 公開する関数 ----
+
+/** 局面の状態（盤、合法手、勝敗、千日手の警告など） */
+std::string state(const std::string& start, const std::string& moves) {
+  try {
+    const Game g = make_game(start, moves);
+    const Position& p = g.position();
+    std::ostringstream o;
+    o << "{\"position\":" << position_json(p) << ",\"positions\":[";
+    Position x = g.start_position();
+    o << q(x.to_string());
+    for (Move m : g.moves()) {
+      x = x.after(m);
+      o << "," << q(x.to_string());
+    }
+    std::vector<Move> legal;
+    if (!g.is_over()) {
+      for (Move m : p.legal_moves()) legal.push_back(m);
+    }
+    o << "],\"moves\":" << moves_json(g.moves()) << ",\"ply\":" << g.ply() << ",\"legal_moves\":" << moves_json(legal)
+      << ",\"result\":" << q(status_name(g.result())) << ",\"end_reason\":" << q(reason_name(g.end_reason()))
+      << ",\"repetition_warning\":"
+      << (!g.is_over() && g.repetition_count(p.key()) >= g.repetition_limit() - 1 ? "true" : "false") << "}";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
+/** AI に1手指させる。kind: random / greedy / minimax / alphabeta */
+std::string think(const std::string& start, const std::string& moves, const std::string& kind, int depth,
+                  double time_limit) {
+  try {
+    const Game g = make_game(start, moves);
+    const Position& p = g.position();
+    const MoveList legal = p.legal_moves();
+    if (g.is_over() || legal.empty()) return "{\"error\":\"no legal move\"}";
+    std::ostringstream o;
+
+    if (kind == "random") {
+      const Move m = legal[std::uniform_int_distribution<int>(0, legal.size() - 1)(rng())];
+      o << "{\"move\":" << q(m.to_string()) << ",\"score\":null,\"depth\":null,\"nodes\":null,\"seconds\":null,\"pv\":[]}";
+      return o.str();
+    }
+    if (kind == "greedy") {  // 1手読み（Python の GreedyAgent と同じ）
+      int best = -kMate - 1;
+      std::vector<Move> cands;
+      for (Move m : legal) {
+        int v;
+        if (g.would_lose_by_repetition(m)) {
+          v = -kMate;
+        } else {
+          const Position c = p.after(m);
+          v = c.is_terminal() ? (c.status() == win_for(p.side_to_move()) ? kMate : -kMate) : -evaluate(c);
+        }
+        if (v > best) {
+          best = v;
+          cands.clear();
+        }
+        if (v == best) cands.push_back(m);
+      }
+      const Move m = cands[std::uniform_int_distribution<int>(0, int(cands.size()) - 1)(rng())];
+      o << "{\"move\":" << q(m.to_string()) << ",\"score\":" << best << ",\"depth\":1,\"nodes\":" << legal.size()
+        << ",\"seconds\":null,\"pv\":[]}";
+      return o.str();
+    }
+
+    SearchOptions opt;
+    opt.max_depth = depth;
+    opt.repetition_limit = g.repetition_limit();
+    if (kind == "minimax") {
+      opt.alphabeta = false;
+    } else if (kind == "alphabeta") {
+      opt.time_limit = time_limit;
+    } else {
+      return "{\"error\":\"unknown agent\"}";
+    }
+    const SearchResult r = searcher().search(p, g.keys(), opt);
+    o << "{\"move\":" << q(r.best_move.to_string()) << ",\"score\":" << r.score << ",\"depth\":" << r.depth
+      << ",\"nodes\":" << r.nodes << ",\"seconds\":" << r.seconds << ",\"pv\":" << moves_json(r.pv) << "}";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
+/** 合法手それぞれの評価値（AlphaBeta で depth まで読む） */
+std::string analyze(const std::string& start, const std::string& moves, int depth) {
+  try {
+    const Game g = make_game(start, moves);
+    std::ostringstream o;
+    o << "[";
+    if (!g.is_over()) {
+      SearchOptions opt;
+      opt.repetition_limit = g.repetition_limit();
+      bool first = true;
+      for (const RootMoveScore& r : searcher().analyze(g.position(), g.keys(), depth, opt)) {
+        o << (first ? "" : ",") << "{\"move\":" << q(r.move.to_string()) << ",\"score\":" << r.score
+          << ",\"repetition_loss\":" << (g.would_lose_by_repetition(r.move) ? "true" : "false") << "}";
+        first = false;
+      }
+    }
+    o << "]";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
+void seed(unsigned s) { rng().seed(s); }
+
+}  // namespace
+
+EMSCRIPTEN_BINDINGS(dobutsu) {
+  emscripten::function("state", &state);
+  emscripten::function("think", &think);
+  emscripten::function("analyze", &analyze);
+  emscripten::function("seed", &seed);
+}

@@ -1,4 +1,4 @@
-import type { AgentSpec, Analysis, GameState, PlayerSpec, Review, ServerStatus } from "./types";
+import type { AgentSpec, Analysis, GameState, PlayerSpec, Review, ServerStatus } from "../types";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -18,6 +18,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   return res.json() as Promise<T>;
 }
+
+export const backendInfo: { mode: "server" | "browser" } = { mode: "server" };
 
 export const api = {
   status: () => request<ServerStatus>("GET", "/api/status"),

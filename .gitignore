@@ -20,3 +20,8 @@ python/dobutsu/web/static/
 *.pyd
 *.so
 
+# ブラウザ版のビルド結果
+web/frontend/src/wasm/
+build-wasm/
+web/frontend/dist-pages/
+

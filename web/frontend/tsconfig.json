@@ -11,7 +11,9 @@
     "skipLibCheck": true,
     "noEmit": true,
     "isolatedModules": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": { "@backend": ["src/backend/server.ts"] }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src"]
 }

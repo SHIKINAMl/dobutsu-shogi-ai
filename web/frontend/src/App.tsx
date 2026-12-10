@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, subscribe } from "./api";
+import { api, backendInfo, subscribe } from "@backend";
 import type { AgentSpec, Analysis, GameState, HandLetter, PlayerSpec, Review, ServerStatus, Side } from "./types";
 import { SIDE_NAME, parseSfen, resultText, scoreText } from "./shogi";
 import { Board, type Highlight, type Selection } from "./components/Board";
@@ -165,7 +165,9 @@ export default function App() {
       <header>
         <h1>🦁 動物将棋 AI Lab</h1>
         <span className="muted small">
-          完全解析: {{ ready: "読み込み済み", loading: "読み込み中…", missing: "表がありません（uv run dobutsu-solve）", error: "読み込み失敗" }[status?.perfect ?? "missing"]}
+          {backendInfo.mode === "browser"
+            ? "ブラウザ版：C++のエンジンを WebAssembly で動かしています（完全解析のAIはローカル版のみ）"
+            : `完全解析: ${{ ready: "読み込み済み", loading: "読み込み中…", missing: "表がありません（uv run dobutsu-solve）", error: "読み込み失敗" }[status?.perfect ?? "missing"]}`}
         </span>
       </header>
 

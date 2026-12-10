@@ -81,3 +81,13 @@ def test_teacher_agent(small_table):
     weak = TeacherAgent(accuracy=0.0, table_path=path, seed=2)
     g = Game(Position.from_string(SMALL_START))
     assert weak.select_move(g) in g.position.legal_moves()
+
+
+def test_save_load_non_ascii_path(small_table, tmp_path):
+    """日本語を含むパスにも保存・読み込みできる。"""
+    path, st = small_table
+    table = PerfectTable.load(str(path))
+    p = tmp_path / "完全解析" / "表.bin"
+    p.parent.mkdir()
+    table.save(str(p))
+    assert len(PerfectTable.load(str(p))) == st.positions

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 
@@ -332,8 +333,13 @@ std::vector<MoveValue> PerfectTable::move_values(const Position& pos) const {
   return out;
 }
 
+// パスは UTF-8 の文字列として受け取る（Windows で日本語を含むパスを開けるようにするため）
+static std::filesystem::path utf8_path(const std::string& s) {
+  return std::filesystem::path(std::u8string(s.begin(), s.end()));
+}
+
 void PerfectTable::save(const std::string& path) const {
-  std::ofstream f(path, std::ios::binary);
+  std::ofstream f(utf8_path(path), std::ios::binary);
   if (!f) throw std::runtime_error("cannot open for writing: " + path);
   const uint64_t n = keys_.size();
   f.write(kMagic, sizeof(kMagic));
@@ -344,7 +350,7 @@ void PerfectTable::save(const std::string& path) const {
 }
 
 PerfectTable PerfectTable::load(const std::string& path) {
-  std::ifstream f(path, std::ios::binary);
+  std::ifstream f(utf8_path(path), std::ios::binary);
   if (!f) throw std::runtime_error("cannot open: " + path);
   char magic[8];
   uint64_t n = 0;

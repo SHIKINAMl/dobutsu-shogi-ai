@@ -107,7 +107,7 @@ uv run python -m dobutsu.arena alphabeta:depth=6 greedy -n 100
 ```powershell
 uv run dobutsu-online-table    # data/pages/ に圧縮版の表を作る（約4分）
 node tools/static_range_server.mjs data/pages 8788
-cd web/frontend; $env:VITE_PERFECT_DATA_URL = "http://localhost:8788/resolve/"; npm run dev:pages
+cd web/frontend; $env:VITE_PERFECT_DATA_URL = "http://localhost:8788/"; npm run dev:pages
 ```
 
 ---
@@ -125,8 +125,7 @@ tests/           Python のテスト
 tools/           計測用スクリプト、手元確認用のサーバー
 results/         計測結果・解析ログ
 docs/            ドキュメント
-hf/              （任意）解析データを Hugging Face で公開するための説明と手順
-gas/             （もう1つの方法）Google ドライブ + Apps Script で解析表を引く Web API
+
 ```
 
 ---

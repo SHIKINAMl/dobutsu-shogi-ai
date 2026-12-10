@@ -6,13 +6,13 @@ import type {
   AgentSpec, AiInfo, Analysis, GameState, Mistake, MoveAnalysis, PlayerSpec, Review, ReviewPoint, ServerStatus, Side,
 } from "../types";
 
-import { PERFECT_API, cmp, moveValue, selectPerfectMove, type ChildInfo } from "./perfectOnline";
+import { cmp, moveValue, type ChildInfo } from "./perfectRank";
 import { PERFECT_DATA_URL, childValues, decodeValue, describeOutcome, positionValue, selectPerfectDirect } from "./perfectDirect";
 
-// 完全解析の表の引き方: サイトに置いた圧縮版を直接読む（優先）か、GAS に問い合わせるか
-const PERFECT_MODE: "direct" | "gas" | null = PERFECT_DATA_URL ? "direct" : PERFECT_API ? "gas" : null;
+// 完全解析の表（サイトに置いた圧縮版）を使えるか
+const HAS_PERFECT = PERFECT_DATA_URL !== "";
 
-export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean } = { mode: "browser", perfectOnline: PERFECT_MODE !== null };
+export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean } = { mode: "browser", perfectOnline: HAS_PERFECT };
 
 // ---------- Worker の呼び出し ----------
 
@@ -63,8 +63,8 @@ const AGENTS: AgentSpec[] = [
     ],
     needs_perfect_table: false, available: true,
   },
-  // 完全解析の表をネット上から引く（PERFECT_DATA_URL か PERFECT_API が設定されているときだけ）
-  ...(PERFECT_MODE ? [
+  // 完全解析の表を読む（PERFECT_DATA_URL が設定されているときだけ）
+  ...(HAS_PERFECT ? [
     {
       kind: "teacher", label: "指導用AI", description: "完全解析をもとに手加減して指す。強さを調整できる。",
       params: [{ name: "accuracy", label: "最善手を指す確率", type: "float" as const, default: 0.7, min: 0, max: 1, step: 0.05 }],
@@ -163,23 +163,21 @@ async function runAi(s: Session) {
         const c = await engine().aux.call<{ key: string; moves: ChildInfo[]; error?: string }>("children", s.start, moves);
         if (c.error) throw new Error(c.error);
         const accuracy = p.kind === "perfect" ? 1 : Number(p.params?.accuracy ?? 0.7);
-        const sel = PERFECT_MODE === "direct"
-          ? await selectPerfectDirect({
-              key: c.key,
-              children: c.moves,
-              childKeyOf: async (key, id) => {
-                const k = await engine().aux.call<{ key?: string; error?: string }>("ranked_child_key", key, id);
-                if (!k.key) throw new Error(k.error ?? "ranked_child_key");
-                return k.key;
-              },
-              safeMoves: async () => {
-                // 3手読みで「すぐ負けが決まる手」と千日手で負ける手を除く
-                const rows = await engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>(
-                  "analyze", s.start, moves, 3);
-                return rows.filter((x) => !x.repetition_loss && x.score > -99000).map((x) => x.move);
-              },
-            }, accuracy)
-          : await selectPerfectMove(c.moves, accuracy);
+        const sel = await selectPerfectDirect({
+          key: c.key,
+          children: c.moves,
+          childKeyOf: async (key, id) => {
+            const k = await engine().aux.call<{ key?: string; error?: string }>("ranked_child_key", key, id);
+            if (!k.key) throw new Error(k.error ?? "ranked_child_key");
+            return k.key;
+          },
+          safeMoves: async () => {
+            // 3手読みで「すぐ負けが決まる手」と千日手で負ける手を除く
+            const rows = await engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>(
+              "analyze", s.start, moves, 3);
+            return rows.filter((x) => !x.repetition_loss && x.score > -99000).map((x) => x.move);
+          },
+        }, accuracy);
         if (sel) {
           r = { ...sel.info, move: sel.move, seconds: (performance.now() - t0) / 1000 };
         } else {
@@ -296,7 +294,7 @@ export const api = {
     const p = Math.max(0, Math.min(ply, s.moves.length));
     const rows = await engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>(
       "analyze", s.start, s.moves.slice(0, p).join(" "), Math.max(1, Math.min(depth, 10)));
-    if (PERFECT_MODE !== "direct") {
+    if (!HAS_PERFECT) {
       rows.sort((a, b) => b.score - a.score);
       const moves: MoveAnalysis[] = rows.map((r) => ({
         move: r.move, search_score: r.score, repetition_loss: r.repetition_loss, perfect: null, best: r.score === rows[0].score,
@@ -326,7 +324,7 @@ export const api = {
   },
 
   review: async (id: string): Promise<Review> => {
-    if (PERFECT_MODE !== "direct") return { available: false, points: [], mistakes: [] };
+    if (!HAS_PERFECT) return { available: false, points: [], mistakes: [] };
     const s = get(id);
     const ps = await engine().aux.call<{ key: string; stm: Side; status: string; win_now: boolean }[]>(
       "position_keys", s.start, s.moves.join(" "));

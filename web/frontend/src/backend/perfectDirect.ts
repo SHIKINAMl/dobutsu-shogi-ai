@@ -7,7 +7,7 @@
 // 索引（約720KB）は最初に1回だけ読む。
 
 import type { AiInfo } from "../types";
-import { cmp, moveValue, pick, type ChildInfo } from "./perfectOnline";
+import { cmp, moveValue, pick, type ChildInfo } from "./perfectRank";
 
 /** 表のファイルを置いた場所（末尾は /）。ビルド時に VITE_PERFECT_DATA_URL で渡す。空ならこの機能は使わない。 */
 export const PERFECT_DATA_URL: string = (() => {

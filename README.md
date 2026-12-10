@@ -22,7 +22,7 @@
 *A Dobutsu Shogi AI project: a rebuilt exhaustive-search solver from my university coursework,
 plus new reinforcement-learning agents evaluated against the solver's complete solution of the game (≈2.5×10⁸ reachable positions).*
 
-### ▶ [ブラウザで遊ぶ（GitHub Pages）](https://shikinaml.github.io/【リポジトリ名】/)
+### ▶ [ブラウザで遊ぶ（GitHub Pages）](https://shikinaml.github.io/dobutsu-shogi-ai/)
 インストール不要。AIと対局したり、AI同士の対戦を観戦したりできます。
 
 【GUIのデモGIF：人 vs AI の対局と、解説パネルに合法手ごとの勝敗が出る様子】
@@ -130,8 +130,8 @@ TAとして「ルールの理解に時間がかかり、AIづくりまでたど�
 ## 🚀 動かし方
 
 ```powershell
-git clone https://github.com/SHIKINAMl/【リポジトリ名】.git
-cd 【リポジトリ名】
+git clone https://github.com/SHIKINAMl/dobutsu-shogi-ai.git
+cd dobutsu-shogi-ai
 uv sync                      # C++コアのビルドも含む（Visual Studio が必要）
 uv run dobutsu-solve         # 完全解析の表を作る（初回のみ・約25分・メモリ約6GB）
 cd web/frontend; npm install; npm run build; cd ../..   # 画面をビルド（Node.js が必要）

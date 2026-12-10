@@ -324,7 +324,7 @@ React の画面（ローカル版と同じコード）
 
 ### 6.5.4 公開の仕方
 - プロジェクトのリポジトリで GitHub Actions を使い、ビルドして GitHub Pages に自動で公開する
-  - 公開先：`https://shikinaml.github.io/【リポジトリ名】/`
+  - 公開先：`https://shikinaml.github.io/dobutsu-shogi-ai/`
 - 既存のポートフォリオサイト（shikinaml.github.io）からリンクを張る
 - 学習済みネットワークのONNXファイルは数MB程度の見込みなので、そのまま一緒に置く
 

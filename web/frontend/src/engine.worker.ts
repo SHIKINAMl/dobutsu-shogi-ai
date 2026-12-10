@@ -7,7 +7,7 @@ const ready = createDobutsu().then((m) => {
   return m;
 });
 
-self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys"; args: (string | number)[] }>) => {
+self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys" | "kyoto_state" | "kyoto_think" | "kyoto_analyze"; args: (string | number)[] }>) => {
   const { id, method, args } = ev.data;
   try {
     const m = await ready;

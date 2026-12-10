@@ -10,6 +10,10 @@
 #include "dobutsu/position.hpp"
 #include "dobutsu/search.hpp"
 #include "dobutsu/solver.hpp"
+#include "kyoto/eval.hpp"
+#include "kyoto/game.hpp"
+#include "kyoto/position.hpp"
+#include "kyoto/search.hpp"
 
 namespace py = pybind11;
 using namespace dobutsu;
@@ -17,6 +21,159 @@ using namespace dobutsu;
 namespace {
 
 std::vector<Move> to_vector(const MoveList& ml) { return std::vector<Move>(ml.begin(), ml.end()); }
+
+// ---- 京都将棋（dobutsu._core.kyoto）。手番・勝敗の型は動物将棋と共通 ----
+void bind_kyoto(py::module_ k) {
+  namespace ky = kyoto;
+  k.attr("NUM_ACTIONS") = ky::kNumActions;
+  k.attr("NUM_SQUARES") = ky::kSquares;
+  k.attr("ROWS") = ky::kRows;
+  k.attr("COLS") = ky::kCols;
+  k.attr("MATE") = ky::kMate;
+  k.attr("MATE_BOUND") = ky::kMateBound;
+
+  py::enum_<ky::Face>(k, "Face")
+      .value("PAWN", ky::PAWN).value("ROOK", ky::ROOK)
+      .value("TOKIN", ky::TOKIN).value("LANCE", ky::LANCE)
+      .value("SILVER", ky::SILVER).value("BISHOP", ky::BISHOP)
+      .value("GOLD", ky::GOLD).value("KNIGHT", ky::KNIGHT)
+      .value("KING", ky::KING);
+  py::enum_<ky::EndReason>(k, "EndReason")
+      .value("NONE", ky::EndReason::NONE)
+      .value("CHECKMATE", ky::EndReason::CHECKMATE)
+      .value("REPETITION", ky::EndReason::REPETITION);
+
+  k.def("square_name", &ky::square_name, py::arg("sq"));
+  k.def("parse_square", [](const std::string& s) { return ky::parse_square(s); }, py::arg("name"));
+  k.def("face_letter", [](ky::Face f) { return std::string(1, ky::face_letter(f)); }, py::arg("face"));
+
+  py::class_<ky::Move>(k, "Move")
+      .def_static("parse", [](const std::string& s) { return ky::Move::parse(s); }, py::arg("text"))
+      .def_static("from_id", &ky::Move::from_id, py::arg("id"))
+      .def_property_readonly("id", &ky::Move::id)
+      .def_property_readonly("from_square", &ky::Move::from)
+      .def_property_readonly("to_square", &ky::Move::to)
+      .def_property_readonly("is_drop", &ky::Move::is_drop)
+      .def_property_readonly("drop_face", [](const ky::Move& mv) -> py::object {
+        return mv.is_drop() ? py::cast(mv.drop_face()) : py::none();
+      })
+      .def("__str__", &ky::Move::to_string)
+      .def("__repr__", [](const ky::Move& mv) { return "Move('" + mv.to_string() + "')"; })
+      .def("__eq__", [](const ky::Move& a, const ky::Move& b) { return a == b; })
+      .def("__hash__", [](const ky::Move& mv) { return mv.id(); });
+
+  py::class_<ky::Position>(k, "Position")
+      .def(py::init([]() { return ky::Position::initial(); }))
+      .def_static("initial", &ky::Position::initial)
+      .def_static("from_string", [](const std::string& s) { return ky::Position::from_string(s); }, py::arg("text"))
+      .def("__str__", &ky::Position::to_string)
+      .def("__repr__", [](const ky::Position& p) { return "kyoto.Position('" + p.to_string() + "')"; })
+      .def("__eq__", [](const ky::Position& a, const ky::Position& b) { return a == b; })
+      .def("__hash__", [](const ky::Position& p) { return std::hash<uint64_t>{}(p.key()); })
+      .def_property_readonly("side_to_move", &ky::Position::side_to_move)
+      .def_property_readonly("status", &ky::Position::status)
+      .def_property_readonly("is_terminal", &ky::Position::is_terminal)
+      .def_property_readonly("in_check", &ky::Position::in_check)
+      .def("cell", [](const ky::Position& p, int sq) -> py::object {
+            const ky::Cell x = p.cell(sq);
+            if (x == ky::kEmpty) return py::none();
+            return py::make_tuple(ky::cell_color(x), ky::cell_face(x));
+          }, py::arg("sq"), "マスの駒 (手番, 面)。空なら None")
+      .def("hand", &ky::Position::hand, py::arg("color"), py::arg("kind"), "持ち駒の枚数。kind: 0=歩飛 1=と香 2=銀角 3=金桂")
+      .def("king_square", &ky::Position::king_square, py::arg("color"))
+      .def("attacked_by", &ky::Position::attacked_by, py::arg("color"))
+      .def("legal_moves", [](const ky::Position& p) {
+        const ky::MoveList ml = p.legal_moves();
+        return std::vector<ky::Move>(ml.begin(), ml.end());
+      })
+      .def("is_legal", &ky::Position::is_legal, py::arg("move"))
+      .def("after", &ky::Position::after, py::arg("move"))
+      .def("after", [](const ky::Position& p, const std::string& s) {
+            const ky::Move mv = ky::Move::parse(s);
+            if (!p.is_legal(mv)) throw std::invalid_argument("illegal move: " + s);
+            return p.after(mv);
+          }, py::arg("move"))
+      .def("key", &ky::Position::key)
+      .def("rotated", &ky::Position::rotated);
+
+  py::class_<ky::Game>(k, "Game")
+      .def(py::init<ky::Position, int>(), py::arg("start") = ky::Position::initial(), py::arg("repetition_limit") = 3)
+      .def_property_readonly("position", &ky::Game::position)
+      .def_property_readonly("start_position", &ky::Game::start_position)
+      .def_property_readonly("positions", &ky::Game::positions)
+      .def_property_readonly("moves", &ky::Game::moves)
+      .def_property_readonly("keys", &ky::Game::keys)
+      .def_property_readonly("ply", &ky::Game::ply)
+      .def_property_readonly("result", &ky::Game::result)
+      .def_property_readonly("end_reason", &ky::Game::end_reason)
+      .def_property_readonly("is_over", &ky::Game::is_over)
+      .def_property_readonly("repetition_limit", &ky::Game::repetition_limit)
+      .def("play", &ky::Game::play, py::arg("move"))
+      .def("play", [](ky::Game& g, const std::string& s) { g.play(ky::Move::parse(s)); }, py::arg("move"))
+      .def("undo", &ky::Game::undo)
+      .def("repetition_count", [](const ky::Game& g, const ky::Position& p) { return g.repetition_count(p.key()); },
+           py::arg("position"))
+      .def("would_lose_by_repetition", &ky::Game::would_lose_by_repetition, py::arg("move"));
+
+  k.def("perft", &ky::perft, py::arg("position"), py::arg("depth"), py::call_guard<py::gil_scoped_release>());
+  k.def("evaluate", [](const ky::Position& p) {
+        if (p.is_terminal()) throw std::invalid_argument("evaluate() needs an ongoing position");
+        return ky::evaluate(p);
+      }, py::arg("position"));
+  k.def("face_value", &ky::face_value, py::arg("face"));
+  k.def("hand_value", &ky::hand_value, py::arg("kind"));
+
+  py::class_<ky::SearchOptions>(k, "SearchOptions")
+      .def(py::init([](int max_depth, double time_limit, uint64_t node_limit, bool alphabeta, bool use_tt,
+                       bool use_ordering, bool use_quiescence, int repetition_limit) {
+             ky::SearchOptions o;
+             o.max_depth = max_depth;
+             o.time_limit = time_limit;
+             o.node_limit = node_limit;
+             o.alphabeta = alphabeta;
+             o.use_tt = use_tt;
+             o.use_ordering = use_ordering;
+             o.use_quiescence = use_quiescence;
+             o.repetition_limit = repetition_limit;
+             return o;
+           }),
+           py::arg("max_depth") = 64, py::arg("time_limit") = 0.0, py::arg("node_limit") = 0,
+           py::arg("alphabeta") = true, py::arg("use_tt") = true, py::arg("use_ordering") = true,
+           py::arg("use_quiescence") = true, py::arg("repetition_limit") = 3)
+      .def_readwrite("max_depth", &ky::SearchOptions::max_depth)
+      .def_readwrite("time_limit", &ky::SearchOptions::time_limit)
+      .def_readwrite("node_limit", &ky::SearchOptions::node_limit)
+      .def_readwrite("alphabeta", &ky::SearchOptions::alphabeta);
+
+  py::class_<ky::SearchResult>(k, "SearchResult")
+      .def_property_readonly("best_move", [](const ky::SearchResult& r) -> py::object {
+        return r.best_move.is_valid() ? py::cast(r.best_move) : py::none();
+      })
+      .def_readonly("score", &ky::SearchResult::score)
+      .def_readonly("depth", &ky::SearchResult::depth)
+      .def_readonly("nodes", &ky::SearchResult::nodes)
+      .def_readonly("seconds", &ky::SearchResult::seconds)
+      .def_readonly("pv", &ky::SearchResult::pv)
+      .def_readonly("stopped", &ky::SearchResult::stopped);
+
+  py::class_<ky::RootMoveScore>(k, "RootMoveScore")
+      .def_readonly("move", &ky::RootMoveScore::move)
+      .def_readonly("score", &ky::RootMoveScore::score);
+
+  py::class_<ky::Searcher>(k, "Searcher")
+      .def(py::init<int>(), py::arg("tt_size_log2") = 20)
+      .def("search_game", [](ky::Searcher& s, const ky::Game& g, ky::SearchOptions opt) {
+            opt.repetition_limit = g.repetition_limit();
+            py::gil_scoped_release release;
+            return s.search(g.position(), g.keys(), opt);
+          }, py::arg("game"), py::arg("options") = ky::SearchOptions{})
+      .def("analyze_game", [](ky::Searcher& s, const ky::Game& g, int depth, ky::SearchOptions opt) {
+            opt.repetition_limit = g.repetition_limit();
+            py::gil_scoped_release release;
+            return s.analyze(g.position(), g.keys(), depth, opt);
+          }, py::arg("game"), py::arg("depth") = 4, py::arg("options") = ky::SearchOptions{})
+      .def("clear", &ky::Searcher::clear);
+}
 
 }  // namespace
 
@@ -278,4 +435,6 @@ PYBIND11_MODULE(_core, m) {
       }, py::arg("start"), py::arg("table_log2") = 29, py::arg("verbose") = false,
       "start から到達できる全局面を解き、(PerfectTable, SolveStats) を返す");
   m.def("unmoves", &unmoves, py::arg("position"));
+
+  bind_kyoto(m.def_submodule("kyoto", "Kyoto Shogi core engine (C++)"));
 }

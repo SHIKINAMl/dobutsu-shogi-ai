@@ -21,9 +21,9 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .. import Color, Game, Position
-from ..agents import AGENT_SPECS
+from .. import Color
 from .session import GameSession, PerfectLoader, PlayerConfig, analyze, clone_game, review
+from .variants import get_variant, kyoto_analyze
 
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_SESSIONS = 50
@@ -39,6 +39,7 @@ class PlayerSpec(BaseModel):
 
 
 class NewGameRequest(BaseModel):
+    variant: Literal["dobutsu", "kyoto"] = "dobutsu"
     sente: PlayerSpec = PlayerSpec()
     gote: PlayerSpec = PlayerSpec(type="ai", kind="alphabeta", params={"depth": 6})
     start: str | None = None
@@ -71,7 +72,7 @@ def create_app(static_dir: Path | None = STATIC_DIR, perfect_path: Path | None =
         perfect.start()
         yield
 
-    app = FastAPI(title="Dobutsu Shogi AI Lab", lifespan=lifespan)
+    app = FastAPI(title="Shogi AI Lab", lifespan=lifespan)
     app.state.sessions = sessions
     app.state.perfect = perfect
 
@@ -124,7 +125,9 @@ def create_app(static_dir: Path | None = STATIC_DIR, perfect_path: Path | None =
         if s.ai_to_move() and not s.paused and (s.task is None or s.task.done()):
             s.task = asyncio.create_task(run_ai(s))
 
-    def check_players(*specs: PlayerSpec | None) -> None:
+    def check_players(variant: str, *specs: PlayerSpec | None) -> None:
+        if variant != "dobutsu":
+            return
         for spec in specs:
             if spec and spec.type == "ai" and spec.kind in ("perfect", "teacher") and not perfect.available:
                 raise HTTPException(400, "完全解析の表がありません（uv run dobutsu-solve で作れます）")
@@ -136,9 +139,13 @@ def create_app(static_dir: Path | None = STATIC_DIR, perfect_path: Path | None =
         return {"perfect": perfect.status, "perfect_error": perfect.error, "sessions": len(sessions)}
 
     @app.get("/api/agents")
-    def agents() -> list[dict[str, Any]]:
+    def agents(variant: str = "dobutsu") -> list[dict[str, Any]]:
+        try:
+            v = get_variant(variant)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
         out = []
-        for spec in AGENT_SPECS:
+        for spec in v.agent_specs:
             d = spec.to_dict()
             d["available"] = not spec.needs_perfect_table or perfect.available
             out.append(d)
@@ -146,11 +153,11 @@ def create_app(static_dir: Path | None = STATIC_DIR, perfect_path: Path | None =
 
     @app.post("/api/games")
     async def new_game(req: NewGameRequest) -> dict[str, Any]:
-        check_players(req.sente, req.gote)
+        check_players(req.variant, req.sente, req.gote)
         try:
-            start = Position.from_string(req.start) if req.start else Position.initial()
-            s = GameSession(uuid.uuid4().hex[:12], Game(start),
-                            {Color.SENTE: req.sente.config(), Color.GOTE: req.gote.config()}, req.ai_delay)
+            v = get_variant(req.variant)
+            s = GameSession(uuid.uuid4().hex[:12], v.new_game(req.start),
+                            {Color.SENTE: req.sente.config(), Color.GOTE: req.gote.config()}, req.ai_delay, v)
         except (ValueError, TypeError) as e:
             raise HTTPException(400, str(e)) from e
         if len(sessions) >= MAX_SESSIONS:  # 古い対局から消す
@@ -188,7 +195,7 @@ def create_app(static_dir: Path | None = STATIC_DIR, perfect_path: Path | None =
     @app.post("/api/games/{sid}/players")
     async def set_players(sid: str, req: PlayersRequest) -> dict[str, Any]:
         s = get_session(sid)
-        check_players(req.sente, req.gote)
+        check_players(s.variant.id, req.sente, req.gote)
         players = {}
         if req.sente:
             players[Color.SENTE] = req.sente.config()
@@ -217,11 +224,15 @@ def create_app(static_dir: Path | None = STATIC_DIR, perfect_path: Path | None =
         s = get_session(sid)
         p = s.game.ply if ply is None else max(0, min(ply, s.game.ply))
         g = clone_game(s.game, p)
+        if s.variant.id == "kyoto":
+            return await asyncio.to_thread(kyoto_analyze, g, max(1, min(depth, 6)))
         return await asyncio.to_thread(analyze, g, perfect.table, max(1, min(depth, 12)))
 
     @app.get("/api/games/{sid}/review")
     async def game_review(sid: str) -> dict[str, Any]:
         s = get_session(sid)
+        if not s.variant.uses_perfect_table:
+            return {"available": False, "points": [], "mistakes": []}
         return await asyncio.to_thread(review, clone_game(s.game), perfect.table)
 
     @app.websocket("/ws/games/{sid}")

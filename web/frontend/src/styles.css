@@ -166,3 +166,17 @@ section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .welcome { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 24px; max-width: 560px; }
 .welcome li { margin: 6px 0; }
 .welcome h3 { margin-top: 14px; }
+
+/* ---- ゲームの切り替え ---- */
+.game-tabs { display: flex; gap: 4px; }
+.game-tabs button { border-radius: 999px; padding: 4px 14px; }
+.game-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ---- 京都将棋の駒（漢字） ---- */
+.piece.kanji .emoji { font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; font-weight: 700; color: #1f2937; }
+.piece .back { position: absolute; bottom: 6%; right: 9%; line-height: 1; color: #b91c1c; opacity: .7;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; }
+.dir.slide { width: 12px; height: 4px; margin: -2px 0 0 -6px; border-radius: 2px; }
+.square.checked { background: #fecaca; }
+.hand-kind { position: relative; display: inline-flex; gap: 0; align-items: center; }
+.hand-kind.pair { border: 1px dashed #d6c9a4; border-radius: 8px; padding: 1px; }

@@ -23,6 +23,11 @@ add_library(dobutsu_core STATIC
   core/src/eval.cpp
   core/src/search.cpp
   core/src/solver.cpp
+  # 京都将棋
+  core/src/kyoto/position.cpp
+  core/src/kyoto/game.cpp
+  core/src/kyoto/eval.cpp
+  core/src/kyoto/search.cpp
 )
 target_include_directories(dobutsu_core PUBLIC core/include)
 set_target_properties(dobutsu_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -39,6 +44,10 @@ if(DOBUTSU_BUILD_TESTS)
   add_executable(core_tests core/tests/test_main.cpp)
   target_link_libraries(core_tests PRIVATE dobutsu_core)
   add_test(NAME core_tests COMMAND core_tests)
+
+  add_executable(kyoto_tests core/tests/test_kyoto.cpp)
+  target_link_libraries(kyoto_tests PRIVATE dobutsu_core)
+  add_test(NAME kyoto_tests COMMAND kyoto_tests)
 
   add_executable(dobutsu_perft core/tools/perft_main.cpp)
   target_link_libraries(dobutsu_perft PRIVATE dobutsu_core)

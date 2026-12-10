@@ -70,9 +70,10 @@ def flip(v: PerfectValue) -> tuple[Outcome, int]:
     return v.outcome, v.distance
 
 
-def clone_game(g: Game, ply: int | None = None) -> Game:
-    """対局をコピーする（ply を指定するとその手数まで）。AIの思考中に元の対局が変わっても安全にするため。"""
-    c = Game(g.start_position, g.repetition_limit)
+def clone_game(g: Any, ply: int | None = None) -> Any:
+    """対局をコピーする（ply を指定するとその手数まで）。AIの思考中に元の対局が変わっても安全にするため。
+    動物将棋・京都将棋のどちらの Game でもよい。"""
+    c = type(g)(g.start_position, g.repetition_limit)
     for m in g.moves[: g.ply if ply is None else ply]:
         c.play(m)
     return c
@@ -123,17 +124,21 @@ class PlayerConfig:
     kind: str | None = None
     params: dict[str, Any] = field(default_factory=dict)
 
-    def make_agent(self) -> Agent | None:
+    def make_agent(self, factory: Any = create_agent) -> Agent | None:
         if self.type == "human":
             return None
         if self.type != "ai" or not self.kind:
             raise ValueError(f"invalid player: {self}")
-        return create_agent(self.kind, **self.params)
+        return factory(self.kind, **self.params)
 
 
 class GameSession:
-    def __init__(self, sid: str, game: Game, players: dict[Color, PlayerConfig], ai_delay: float) -> None:
+    def __init__(self, sid: str, game: Any, players: dict[Color, PlayerConfig], ai_delay: float,
+                 variant: Any = None) -> None:
+        from .variants import get_variant
+
         self.id = sid
+        self.variant = variant or get_variant("dobutsu")
         self.game = game
         self.ai_delay = ai_delay
         self.ai_info: list[dict[str, Any] | None] = []  # 指し手ごとのAIの思考情報（人の手は None）
@@ -148,7 +153,7 @@ class GameSession:
         self.set_players(players)
 
     def set_players(self, players: dict[Color, PlayerConfig]) -> None:
-        agents = {color: cfg.make_agent() for color, cfg in players.items()}  # 失敗したら何も変えない
+        agents = {color: cfg.make_agent(self.variant.create_agent) for color, cfg in players.items()}  # 失敗したら何も変えない
         self.players.update(players)
         self.agents.update(agents)
         self.version += 1
@@ -198,8 +203,9 @@ class GameSession:
         pos = g.position
         return {
             "id": self.id,
+            "variant": self.variant.id,
             "version": self.version,
-            "position": position_json(pos),
+            "position": self.variant.position_json(pos),
             "positions": [str(p) for p in g.positions],
             "moves": [str(m) for m in g.moves],
             "ply": g.ply,

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { Analysis, PerfectJson, PositionJson } from "../types";
 import { SIDE_NAME, moveLabel, scoreText } from "../shogi";
+import type { VariantUI } from "../variants";
 
 interface Props {
+  variant: VariantUI;
   analysis: Analysis | null;
   loading: boolean;
   position: PositionJson;
@@ -29,7 +31,7 @@ function Verdict({ v, side }: { v: PerfectJson; side: string }) {
 }
 
 /** 今の局面の解析: 完全解析の結論と、合法手それぞれを指したときの結果 */
-export function AnalysisPanel({ analysis, loading, position, depth, onDepth, onHover }: Props) {
+export function AnalysisPanel({ variant, analysis, loading, position, depth, onDepth, onHover }: Props) {
   const [showScores, setShowScores] = useState(false);
   const side = SIDE_NAME[position.side_to_move];
   const perfect = !!analysis?.perfect_available;
@@ -41,7 +43,7 @@ export function AnalysisPanel({ analysis, loading, position, depth, onDepth, onH
       {position.status !== "ongoing" ? <p className="muted">対局は終わっています。</p> : (
         <>
           {analysis?.position && <Verdict v={analysis.position} side={side} />}
-          {analysis && !perfect && (
+          {analysis && !perfect && variant.usesPerfectTable && (
             <p className="muted small">完全解析の表がないので、探索AI（AlphaBeta）の評価値だけを表示しています。</p>
           )}
           <p className="muted small guide">
@@ -59,7 +61,7 @@ export function AnalysisPanel({ analysis, loading, position, depth, onDepth, onH
             </thead>
             <tbody className={loading ? "loading" : ""}>
               {analysis?.moves.map((m) => {
-                const label = moveLabel(m.move, position);
+                const label = moveLabel(m.move, position, variant);
                 return (
                   <tr key={m.move} className={m.best ? "best" : ""}
                     onMouseEnter={() => onHover(m.move)} onMouseLeave={() => onHover(null)}>

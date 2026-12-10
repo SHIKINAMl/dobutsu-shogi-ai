@@ -7,16 +7,20 @@ import { PlayerSetup } from "./components/PlayerSetup";
 import { AnalysisPanel } from "./components/AnalysisPanel";
 import { MoveList } from "./components/MoveList";
 import { ReviewChart } from "./components/ReviewChart";
+import { VARIANTS, type VariantId, type VariantUI } from "./variants";
 
 /** 盤の1マスの大きさ。画面が狭いときは小さくする */
-function useCellSize(): number {
-  const calc = () => Math.max(56, Math.min(96, Math.floor((window.innerWidth - 56) / 3.4)));
+function useCellSize(v: VariantUI): number {
+  const calc = () => v.cols <= 3
+    ? Math.max(56, Math.min(96, Math.floor((window.innerWidth - 56) / 3.4)))
+    : Math.max(44, Math.min(76, Math.floor((window.innerWidth - 56) / 5.6)));
   const [cell, setCell] = useState(calc);
   useEffect(() => {
+    setCell(calc());
     const f = () => setCell(calc());
     window.addEventListener("resize", f);
     return () => window.removeEventListener("resize", f);
-  }, []);
+  }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   return cell;
 }
 
@@ -31,15 +35,19 @@ function playerLabel(p: PlayerState, agents: AgentSpec[]): string {
   return label;
 }
 
-const DEFAULT_SETUP: Record<Side, PlayerSpec> = {
+const defaultSetup = (v: VariantId): Record<Side, PlayerSpec> => ({
   sente: { type: "human" },
-  gote: { type: "ai", kind: "alphabeta", params: { depth: 6, time_limit: 0 } },
-};
+  gote: { type: "ai", kind: "alphabeta", params: { depth: v === "kyoto" ? 4 : 6, time_limit: 0 } },
+});
+
+const initialVariant = (): VariantId => (location.hash === "#kyoto" ? "kyoto" : "dobutsu");
 
 export default function App() {
+  const [variantId, setVariantId] = useState<VariantId>(initialVariant);
+  const variant = VARIANTS[variantId];
   const [agents, setAgents] = useState<AgentSpec[]>([]);
   const [status, setStatus] = useState<ServerStatus | null>(null);
-  const [setup, setSetup] = useState(DEFAULT_SETUP);
+  const [setup, setSetup] = useState(() => defaultSetup(initialVariant()));
   const [aiDelay, setAiDelay] = useState(0.6);
   const [game, setGame] = useState<GameState | null>(null);
   const [viewPly, setViewPly] = useState(0);
@@ -47,7 +55,7 @@ export default function App() {
   const [flipped, setFlipped] = useState(false);
   const [showDirections, setShowDirections] = useState(true);
   const [showAnalysis, setShowAnalysis] = useState(true);
-  const [depth, setDepth] = useState(6);
+  const [depth, setDepth] = useState(() => (initialVariant() === "kyoto" ? 3 : 6));
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
@@ -55,13 +63,29 @@ export default function App() {
   const [hint, setHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const followLatest = useRef(true);
-  const cell = useCellSize();
+  const cell = useCellSize(variant);
+  useEffect(() => { document.title = `${variant.title} AI Lab`; }, [variant]);
 
   // ---------- サーバーの情報 ----------
   const refreshAgents = useCallback(() => {
-    api.agents().then(setAgents).catch((e) => setError(String(e)));
+    api.agents(variantId).then(setAgents).catch((e) => setError(String(e)));
     api.status().then(setStatus).catch(() => {});
-  }, []);
+  }, [variantId]);
+
+  const switchVariant = (v: VariantId) => {
+    if (v === variantId) return;
+    history.replaceState(null, "", v === "kyoto" ? "#kyoto" : location.pathname + location.search);
+    setVariantId(v);
+    setGame(null);
+    setAnalysis(null);
+    setReview(null);
+    setSelection(null);
+    setHint(false);
+    setFlipped(false);
+    setSetup(defaultSetup(v));
+    setDepth(v === "kyoto" ? 3 : 6);
+    setError(null);
+  };
   useEffect(refreshAgents, [refreshAgents]);
   useEffect(() => {
     if (status?.perfect !== "loading") return;
@@ -96,7 +120,7 @@ export default function App() {
 
   const newGame = () => run(async () => {
     followLatest.current = true;
-    const s = await api.newGame(setup.sente, setup.gote, aiDelay);
+    const s = await api.newGame(setup.sente, setup.gote, aiDelay, undefined, variantId);
     setViewPly(0);
     setAnalysis(null);
     setReview(null);
@@ -109,8 +133,8 @@ export default function App() {
   const atLatest = !!game && viewPly === game.ply;
   const position = useMemo(() => {
     if (!game) return null;
-    return atLatest ? game.position : parseSfen(game.positions[viewPly]);
-  }, [game, viewPly, atLatest]);
+    return atLatest ? game.position : parseSfen(game.positions[viewPly], variant);
+  }, [game, viewPly, atLatest, variant]);
 
   const humanToMove = !!game && game.result === "ongoing" && game.players[game.position.side_to_move].type === "human";
   const interactive = atLatest && humanToMove && !game!.thinking;
@@ -154,7 +178,7 @@ export default function App() {
       const from = selection.kind === "board" ? selection.square : `${selection.piece}*`;
       return play(from + sq);
     }
-    const [r, c] = [Number(sq[1]) - 1, "ABC".indexOf(sq[0])];
+    const [r, c] = [Number(sq[1]) - 1, "ABCDE".indexOf(sq[0])];
     const cell = position.board[r][c];
     if (cell && cell.owner === position.side_to_move && legal.some((m) => m.startsWith(sq))) {
       setSelection(selection?.kind === "board" && selection.square === sq ? null : { kind: "board", square: sq });
@@ -187,11 +211,18 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>🦁 動物将棋 AI Lab</h1>
-        {backendInfo.mode === "browser" && !backendInfo.perfectOnline && (
+        <h1>{variant.icon} {variant.title} AI Lab</h1>
+        <nav className="game-tabs">
+          {(Object.keys(VARIANTS) as VariantId[]).map((id) => (
+            <button key={id} className={id === variantId ? "active" : ""} onClick={() => switchVariant(id)}>
+              {VARIANTS[id].title}
+            </button>
+          ))}
+        </nav>
+        {variant.usesPerfectTable && backendInfo.mode === "browser" && !backendInfo.perfectOnline && (
           <span className="muted small">完全解析のAIと解析は、ローカル版で使えます</span>
         )}
-        {backendInfo.mode === "server" && status && status.perfect !== "ready" && (
+        {variant.usesPerfectTable && backendInfo.mode === "server" && status && status.perfect !== "ready" && (
           <span className="notice small">
             {{ loading: "完全解析の表を読み込み中…", missing: "完全解析の表がありません（uv run dobutsu-solve で作れます）", error: "完全解析の表を読み込めませんでした" }[status.perfect]}
           </span>
@@ -221,7 +252,7 @@ export default function App() {
               )}
             </div>
           </div>
-          {game && <MoveList game={game} review={review} viewPly={viewPly} onSelect={selectPly} />}
+          {game && <MoveList variant={variant} game={game} review={review} viewPly={viewPly} onSelect={selectPly} />}
         </section>
 
         <section className="center">
@@ -241,8 +272,9 @@ export default function App() {
                 )}
                 {!atLatest && <span className="badge gray">{viewPly}手目を表示中</span>}
                 {game.repetition_warning && atLatest && <span className="badge red">千日手に注意：次に同じ局面を作ると負け</span>}
+                {game.position.in_check && atLatest && game.result === "ongoing" && <span className="badge red">王手</span>}
               </div>
-              <Board position={position} flipped={flipped} selection={selection} targets={targets}
+              <Board variant={variant} position={position} flipped={flipped} selection={selection} targets={targets}
                 lastMove={lastMove} highlight={highlight} showDirections={showDirections}
                 interactive={interactive} onSquareClick={onSquareClick} onHandClick={onHandClick} cell={cell} />
               <div className="row controls">
@@ -266,16 +298,11 @@ export default function App() {
             </>
           ) : (
             <div className="welcome">
-              <h2>動物将棋のAIと対局・解析できます</h2>
-              <p>「対局の設定」で先手・後手を「人」か「AI」に決めて、「新しい対局」を押してください。
-                AI同士の対局を観戦したり、1手ごとに「この手で勝てるか」を確かめたりできます。</p>
+              <h2>{variant.welcome.heading}</h2>
+              <p>{variant.welcome.intro}</p>
               <h3>ルール</h3>
               <ul>
-                <li>ライオンを取るか、ライオンが相手の陣地（いちばん奥の段）に入って次の手番まで取られなければ勝ち。</li>
-                <li>駒は、駒の縁にある点の方向へ1マス動けます。</li>
-                <li>取った駒は自分の持ち駒になり、空いたマスに打てます。</li>
-                <li>ひよこは相手の陣地に入ると、にわとりになります。</li>
-                <li>同じ局面を3回目に作った側が負け（千日手）。</li>
+                {variant.welcome.rules.map((r) => <li key={r}>{r}</li>)}
               </ul>
             </div>
           )}
@@ -284,10 +311,10 @@ export default function App() {
 
         <section className="right">
           {game && position && showAnalysis && (
-            <AnalysisPanel analysis={analysis?.ply === viewPly ? analysis : null} loading={analysisLoading} position={position} depth={depth}
-              onDepth={(d) => setDepth(Math.max(1, Math.min(12, d || 1)))} onHover={setHover} />
+            <AnalysisPanel variant={variant} analysis={analysis?.ply === viewPly ? analysis : null} loading={analysisLoading} position={position} depth={depth}
+              onDepth={(d) => setDepth(Math.max(1, Math.min(variantId === "kyoto" ? 6 : 12, d || 1)))} onHover={setHover} />
           )}
-          {game && showAnalysis && <ReviewChart review={review} viewPly={viewPly} onSelect={selectPly} />}
+          {game && showAnalysis && variant.usesPerfectTable && <ReviewChart review={review} viewPly={viewPly} onSelect={selectPly} />}
         </section>
       </main>
     </div>

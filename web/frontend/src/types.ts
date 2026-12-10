@@ -1,8 +1,9 @@
 // サーバー（python/dobutsu/web）とやり取りするデータの型
 
 export type Side = "sente" | "gote";
-export type PieceLetter = "C" | "G" | "E" | "L" | "H";
-export type HandLetter = "C" | "G" | "E";
+// 駒の文字（動物将棋: C G E L H、京都将棋: P R T L S B G N K）。持ち駒は組の文字
+export type PieceLetter = string;
+export type HandLetter = string;
 
 export interface Cell {
   piece: PieceLetter;
@@ -15,6 +16,7 @@ export interface PositionJson {
   hands: Record<Side, Record<HandLetter, number>>;
   side_to_move: Side;
   status: "ongoing" | "sente_win" | "gote_win";
+  in_check?: boolean; // 京都将棋: 手番側に王手がかかっている
 }
 
 export interface PlayerSpec {
@@ -37,6 +39,7 @@ export interface AiInfo {
 
 export interface GameState {
   id: string;
+  variant?: "dobutsu" | "kyoto";
   version: number;
   position: PositionJson;
   positions: string[];
@@ -44,7 +47,7 @@ export interface GameState {
   ply: number;
   legal_moves: string[];
   result: "ongoing" | "sente_win" | "gote_win";
-  end_reason: "none" | "catch" | "try" | "repetition";
+  end_reason: "none" | "catch" | "try" | "checkmate" | "repetition";
   repetition_warning: boolean;
   players: Record<Side, PlayerState>;
   thinking: boolean;

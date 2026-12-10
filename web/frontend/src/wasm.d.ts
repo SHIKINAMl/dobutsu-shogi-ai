@@ -7,6 +7,9 @@ declare module "@engine-wasm" {
     children(start: string, moves: string): string;
     ranked_child_key(keyHex: string, rank: number): string;
     position_keys(start: string, moves: string): string;
+    kyoto_state(start: string, moves: string): string;
+    kyoto_think(start: string, moves: string, kind: string, depth: number, timeLimit: number): string;
+    kyoto_analyze(start: string, moves: string, depth: number): string;
     seed(s: number): void;
   }
   const createDobutsu: () => Promise<DobutsuModule>;

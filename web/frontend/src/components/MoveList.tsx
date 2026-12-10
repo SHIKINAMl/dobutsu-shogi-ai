@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { GameState, Review } from "../types";
 import { moveLabel, parseSfen } from "../shogi";
+import type { VariantUI } from "../variants";
 
 interface Props {
+  variant: VariantUI;
   game: GameState;
   review: Review | null;
   viewPly: number;
@@ -10,15 +12,15 @@ interface Props {
 }
 
 /** 棋譜。駒の絵と「ひよこ B3→B2」の形で並べる。クリックするとその局面を表示する（対局そのものは戻さない） */
-export function MoveList({ game, review, viewPly, onSelect }: Props) {
+export function MoveList({ variant, game, review, viewPly, onSelect }: Props) {
   const ref = useRef<HTMLOListElement>(null);
   useEffect(() => {
     ref.current?.querySelector(".current")?.scrollIntoView({ block: "nearest" });
   }, [viewPly, game.ply]);
 
   const labels = useMemo(
-    () => game.moves.map((m, i) => moveLabel(m, parseSfen(game.positions[i]))),
-    [game.moves, game.positions],
+    () => game.moves.map((m, i) => moveLabel(m, parseSfen(game.positions[i], variant), variant)),
+    [game.moves, game.positions, variant],
   );
   const mistakes = new Map((review?.mistakes ?? []).map((m) => [m.ply, m]));
 

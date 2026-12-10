@@ -23,9 +23,9 @@ export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean }
 
 export const api = {
   status: () => request<ServerStatus>("GET", "/api/status"),
-  agents: () => request<AgentSpec[]>("GET", "/api/agents"),
-  newGame: (sente: PlayerSpec, gote: PlayerSpec, aiDelay: number, start?: string) =>
-    request<GameState>("POST", "/api/games", { sente, gote, ai_delay: aiDelay, start: start || null }),
+  agents: (variant: string = "dobutsu") => request<AgentSpec[]>("GET", `/api/agents?variant=${variant}`),
+  newGame: (sente: PlayerSpec, gote: PlayerSpec, aiDelay: number, start?: string, variant: string = "dobutsu") =>
+    request<GameState>("POST", "/api/games", { variant, sente, gote, ai_delay: aiDelay, start: start || null }),
   move: (id: string, move: string) => request<GameState>("POST", `/api/games/${id}/moves`, { move }),
   undo: (id: string, plies?: number) => request<GameState>("POST", `/api/games/${id}/undo`, { plies: plies ?? null }),
   setPlayers: (id: string, players: { sente?: PlayerSpec; gote?: PlayerSpec }) =>

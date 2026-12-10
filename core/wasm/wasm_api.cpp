@@ -15,6 +15,10 @@
 #include "dobutsu/game.hpp"
 #include "dobutsu/position.hpp"
 #include "dobutsu/search.hpp"
+#include "kyoto/eval.hpp"
+#include "kyoto/game.hpp"
+#include "kyoto/position.hpp"
+#include "kyoto/search.hpp"
 
 using namespace dobutsu;
 
@@ -297,6 +301,162 @@ std::string position_keys(const std::string& start, const std::string& moves) {
 
 void seed(unsigned s) { rng().seed(s); }
 
+// ---------------- 京都将棋 ----------------
+// 動物将棋の関数と同じ形の JSON を返す（画面側は同じ型で扱う）
+
+kyoto::Searcher& kyoto_searcher() {
+  static kyoto::Searcher s(18);
+  return s;
+}
+
+kyoto::Game kyoto_game(const std::string& start, const std::string& moves) {
+  kyoto::Game g(start.empty() ? kyoto::Position::initial() : kyoto::Position::from_string(start));
+  std::istringstream in(moves);
+  std::string m;
+  while (in >> m) g.play(kyoto::Move::parse(m));
+  return g;
+}
+
+template <class Moves>
+std::string kyoto_moves_json(const Moves& ms) {
+  std::string s = "[";
+  bool first = true;
+  for (const kyoto::Move& m : ms) {
+    s += (first ? "" : ",") + q(m.to_string());
+    first = false;
+  }
+  return s + "]";
+}
+
+std::string kyoto_position_json(const kyoto::Position& p) {
+  std::ostringstream o;
+  o << "{\"sfen\":" << q(p.to_string()) << ",\"board\":[";
+  for (int r = 0; r < kyoto::kRows; ++r) {
+    o << (r ? ",[" : "[");
+    for (int c = 0; c < kyoto::kCols; ++c) {
+      if (c) o << ",";
+      const kyoto::Cell x = p.cell(kyoto::make_square(r, c));
+      if (x == kyoto::kEmpty) {
+        o << "null";
+      } else {
+        o << "{\"piece\":\"" << kyoto::face_letter(kyoto::cell_face(x)) << "\",\"owner\":\""
+          << side(kyoto::cell_color(x)) << "\"}";
+      }
+    }
+    o << "]";
+  }
+  o << "],\"hands\":{";
+  const char* letters = "PTSG";
+  for (Color c : {SENTE, GOTE}) {
+    o << (c == SENTE ? "" : ",") << q(side(c)) << ":{";
+    for (int k = 0; k < kyoto::kHandKinds; ++k) o << (k ? "," : "") << "\"" << letters[k] << "\":" << p.hand(c, k);
+    o << "}";
+  }
+  o << "},\"side_to_move\":" << q(side(p.side_to_move())) << ",\"status\":" << q(status_name(p.status()))
+    << ",\"in_check\":" << (p.in_check() ? "true" : "false") << "}";
+  return o.str();
+}
+
+std::string kyoto_state(const std::string& start, const std::string& moves) {
+  try {
+    const kyoto::Game g = kyoto_game(start, moves);
+    const kyoto::Position& p = g.position();
+    std::ostringstream o;
+    o << "{\"position\":" << kyoto_position_json(p) << ",\"positions\":[";
+    for (size_t i = 0; i < g.positions().size(); ++i) o << (i ? "," : "") << q(g.positions()[i].to_string());
+    std::vector<kyoto::Move> legal;
+    if (!g.is_over()) {
+      for (kyoto::Move m : p.legal_moves()) legal.push_back(m);
+    }
+    const char* reason = g.end_reason() == kyoto::EndReason::CHECKMATE    ? "checkmate"
+                         : g.end_reason() == kyoto::EndReason::REPETITION ? "repetition"
+                                                                           : "none";
+    o << "],\"moves\":" << kyoto_moves_json(g.moves()) << ",\"ply\":" << g.ply()
+      << ",\"legal_moves\":" << kyoto_moves_json(legal) << ",\"result\":" << q(status_name(g.result()))
+      << ",\"end_reason\":" << q(reason) << ",\"repetition_warning\":"
+      << (!g.is_over() && g.repetition_count(p.key()) >= g.repetition_limit() - 1 ? "true" : "false") << "}";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
+std::string kyoto_think(const std::string& start, const std::string& moves, const std::string& kind, int depth,
+                        double time_limit) {
+  try {
+    const kyoto::Game g = kyoto_game(start, moves);
+    const kyoto::Position& p = g.position();
+    const kyoto::MoveList legal = p.legal_moves();
+    if (g.is_over() || legal.empty()) return "{\"error\":\"no legal move\"}";
+    std::ostringstream o;
+    if (kind == "random") {
+      const kyoto::Move m = legal[std::uniform_int_distribution<int>(0, legal.size() - 1)(rng())];
+      o << "{\"move\":" << q(m.to_string()) << ",\"score\":null,\"depth\":null,\"nodes\":null,\"seconds\":null,\"pv\":[]}";
+      return o.str();
+    }
+    if (kind == "greedy") {
+      int best = -kyoto::kMate - 1;
+      std::vector<kyoto::Move> cands;
+      for (kyoto::Move m : legal) {
+        int v;
+        if (g.would_lose_by_repetition(m)) {
+          v = -kyoto::kMate;
+        } else {
+          const kyoto::Position c = p.after(m);
+          v = c.is_terminal() ? kyoto::kMate : -kyoto::evaluate(c);
+        }
+        if (v > best) {
+          best = v;
+          cands.clear();
+        }
+        if (v == best) cands.push_back(m);
+      }
+      const kyoto::Move m = cands[std::uniform_int_distribution<int>(0, int(cands.size()) - 1)(rng())];
+      o << "{\"move\":" << q(m.to_string()) << ",\"score\":" << best << ",\"depth\":1,\"nodes\":" << legal.size()
+        << ",\"seconds\":null,\"pv\":[]}";
+      return o.str();
+    }
+    kyoto::SearchOptions opt;
+    opt.max_depth = depth;
+    opt.repetition_limit = g.repetition_limit();
+    if (kind == "minimax") {
+      opt.alphabeta = false;
+    } else if (kind == "alphabeta") {
+      opt.time_limit = time_limit;
+    } else {
+      return "{\"error\":\"unknown agent\"}";
+    }
+    const kyoto::SearchResult r = kyoto_searcher().search(p, g.keys(), opt);
+    o << "{\"move\":" << q(r.best_move.to_string()) << ",\"score\":" << r.score << ",\"depth\":" << r.depth
+      << ",\"nodes\":" << r.nodes << ",\"seconds\":" << r.seconds << ",\"pv\":" << kyoto_moves_json(r.pv) << "}";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
+std::string kyoto_analyze(const std::string& start, const std::string& moves, int depth) {
+  try {
+    const kyoto::Game g = kyoto_game(start, moves);
+    std::ostringstream o;
+    o << "[";
+    if (!g.is_over()) {
+      kyoto::SearchOptions opt;
+      opt.repetition_limit = g.repetition_limit();
+      bool first = true;
+      for (const kyoto::RootMoveScore& r : kyoto_searcher().analyze(g.position(), g.keys(), depth, opt)) {
+        o << (first ? "" : ",") << "{\"move\":" << q(r.move.to_string()) << ",\"score\":" << r.score
+          << ",\"repetition_loss\":" << (g.would_lose_by_repetition(r.move) ? "true" : "false") << "}";
+        first = false;
+      }
+    }
+    o << "]";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(dobutsu) {
@@ -307,4 +467,7 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("ranked_child_key", &ranked_child_key);
   emscripten::function("position_keys", &position_keys);
   emscripten::function("seed", &seed);
+  emscripten::function("kyoto_state", &kyoto_state);
+  emscripten::function("kyoto_think", &kyoto_think);
+  emscripten::function("kyoto_analyze", &kyoto_analyze);
 }

@@ -16,7 +16,9 @@ export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean }
 
 // ---------- Worker の呼び出し ----------
 
-type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys";
+type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys"
+  | "kyoto_state" | "kyoto_think" | "kyoto_analyze";
+type Variant = "dobutsu" | "kyoto";
 
 class EngineWorker {
   private worker = new Worker(new URL("../engine.worker.ts", import.meta.url), { type: "module" });
@@ -77,6 +79,27 @@ const AGENTS: AgentSpec[] = [
   ] : []),
 ];
 
+// 京都将棋のAI（完全解析はない）
+const KYOTO_AGENTS: AgentSpec[] = [
+  { kind: "random", label: "ランダム", description: "指せる手からでたらめに選ぶ。いちばん弱い。", params: [], needs_perfect_table: false, available: true },
+  { kind: "greedy", label: "1手読み", description: "1手先だけを見て、駒の損得などで手を選ぶ。", params: [], needs_perfect_table: false, available: true },
+  {
+    kind: "minimax", label: "Minimax", description: "決めた手数先まで、すべての手を読む。",
+    params: [{ name: "depth", label: "読む深さ", type: "int", default: 2, min: 1, max: 3, step: 1 }],
+    needs_perfect_table: false, available: true,
+  },
+  {
+    kind: "alphabeta", label: "AlphaBeta", description: "むだな読みを省いて深く読む。探索AIでいちばん強い。",
+    params: [
+      { name: "depth", label: "読む深さ", type: "int", default: 4, min: 1, max: 8, step: 1 },
+      { name: "time_limit", label: "1手の時間（秒）", type: "float", default: 0, min: 0, max: 5, step: 0.1 },
+    ],
+    needs_perfect_table: false, available: true,
+  },
+];
+const agentsOf = (v: Variant) => (v === "kyoto" ? KYOTO_AGENTS : AGENTS);
+const method = (v: Variant, m: "state" | "think" | "analyze"): Method => (v === "kyoto" ? `kyoto_${m}` : m);
+
 function agentName(p: PlayerSpec): string {
   if (p.type === "human") return "人";
   const d = p.params?.depth;
@@ -95,6 +118,7 @@ type EngineState = Pick<GameState, "position" | "positions" | "moves" | "ply" | 
 
 interface Session {
   id: string;
+  variant: Variant;
   start: string;
   moves: string[];
   players: Record<Side, PlayerSpec>;
@@ -114,7 +138,7 @@ const sessions = new Map<string, Session>();
 function snapshot(s: Session): GameState {
   const e = s.engine!;
   return {
-    id: s.id, version: s.version, ...e,
+    id: s.id, variant: s.variant, version: s.version, ...e,
     players: {
       sente: { ...s.players.sente, name: agentName(s.players.sente) },
       gote: { ...s.players.gote, name: agentName(s.players.gote) },
@@ -124,7 +148,7 @@ function snapshot(s: Session): GameState {
 }
 
 async function refresh(s: Session): Promise<GameState> {
-  const e = await engine().aux.call<EngineState & { error?: string }>("state", s.start, s.moves.join(" "));
+  const e = await engine().aux.call<EngineState & { error?: string }>(method(s.variant, "state"), s.start, s.moves.join(" "));
   if (e.error) throw new Error(e.error);
   s.engine = e;
   return emit(s);
@@ -158,7 +182,7 @@ async function runAi(s: Session) {
       emit(s);
       const t0 = performance.now();
       let r: AiInfo & { move?: string; error?: string };
-      if (p.kind === "perfect" || p.kind === "teacher") {
+      if (s.variant === "dobutsu" && (p.kind === "perfect" || p.kind === "teacher")) {
         const moves = s.moves.join(" ");
         const c = await engine().aux.call<{ key: string; moves: ChildInfo[]; error?: string }>("children", s.start, moves);
         if (c.error) throw new Error(c.error);
@@ -186,7 +210,7 @@ async function runAi(s: Session) {
         }
       } else {
         r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
-          "think", s.start, s.moves.join(" "), p.kind ?? "", Number(p.params?.depth ?? 6), Number(p.params?.time_limit ?? 0));
+          method(s.variant, "think"), s.start, s.moves.join(" "), p.kind ?? "", Number(p.params?.depth ?? 6), Number(p.params?.time_limit ?? 0));
       }
       if (bothAi(s)) {
         const rest = s.aiDelay * 1000 - (performance.now() - t0);
@@ -216,14 +240,15 @@ async function runAi(s: Session) {
 
 export const api = {
   status: async (): Promise<ServerStatus> => ({ perfect: "missing", perfect_error: null }),
-  agents: async (): Promise<AgentSpec[]> => AGENTS,
+  agents: async (variant: string = "dobutsu"): Promise<AgentSpec[]> => agentsOf(variant as Variant),
 
-  newGame: async (sente: PlayerSpec, gote: PlayerSpec, aiDelay: number, start?: string): Promise<GameState> => {
+  newGame: async (sente: PlayerSpec, gote: PlayerSpec, aiDelay: number, start?: string, variant: string = "dobutsu"): Promise<GameState> => {
+    const v = variant as Variant;
     for (const p of [sente, gote]) {
-      if (p.type === "ai" && !AGENTS.some((a) => a.kind === p.kind)) throw new Error(`ブラウザ版では使えないAIです: ${p.kind}`);
+      if (p.type === "ai" && !agentsOf(v).some((a) => a.kind === p.kind)) throw new Error(`ブラウザ版では使えないAIです: ${p.kind}`);
     }
     const s: Session = {
-      id: Math.random().toString(36).slice(2, 14), start: start ?? "", moves: [], players: { sente, gote },
+      id: Math.random().toString(36).slice(2, 14), variant: v, start: start ?? "", moves: [], players: { sente, gote },
       aiInfo: [], thinking: false, paused: false, version: 0, error: null, aiDelay, engine: null,
       listeners: new Set(), running: false,
     };
@@ -293,8 +318,8 @@ export const api = {
     const s = get(id);
     const p = Math.max(0, Math.min(ply, s.moves.length));
     const rows = await engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>(
-      "analyze", s.start, s.moves.slice(0, p).join(" "), Math.max(1, Math.min(depth, 10)));
-    if (!HAS_PERFECT) {
+      method(s.variant, "analyze"), s.start, s.moves.slice(0, p).join(" "), Math.max(1, Math.min(depth, s.variant === "kyoto" ? 6 : 10)));
+    if (!HAS_PERFECT || s.variant === "kyoto") {
       rows.sort((a, b) => b.score - a.score);
       const moves: MoveAnalysis[] = rows.map((r) => ({
         move: r.move, search_score: r.score, repetition_loss: r.repetition_loss, perfect: null, best: r.score === rows[0].score,
@@ -324,8 +349,8 @@ export const api = {
   },
 
   review: async (id: string): Promise<Review> => {
-    if (!HAS_PERFECT) return { available: false, points: [], mistakes: [] };
     const s = get(id);
+    if (!HAS_PERFECT || s.variant === "kyoto") return { available: false, points: [], mistakes: [] };
     const ps = await engine().aux.call<{ key: string; stm: Side; status: string; win_now: boolean }[]>(
       "position_keys", s.start, s.moves.join(" "));
     // 各局面の結果（手番側から見て）

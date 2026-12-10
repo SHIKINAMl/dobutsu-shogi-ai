@@ -1,25 +1,25 @@
-# 完全解析の表を Hugging Face に置く手順
+# 完全解析データを Hugging Face で公開する手順（任意）
 
-ブラウザ版（GitHub Pages）の Perfect / 指導用AIは、Hugging Face のデータセットに置いた表を
-ブラウザから直接（HTTP の Range で必要な区画だけ）読みます。サーバーも GAS も要りません。
+ブラウザ版（GitHub Pages）は、圧縮版の表（約150MB）を GitHub Actions の中で作ってサイトに入れるので、
+**Hugging Face は使いません**（[.github/workflows/pages.yml](../.github/workflows/pages.yml)）。
 
-- 1手につき「今の局面」1つだけを引く（各局面に最善手が入っているため）。約45KBの区画を1回読む
-- 一度読んだ区画はブラウザが覚えているので、同じあたりの局面は読み直さない
-- 実測（Pages から Hugging Face）: 転送先の URL を直接使うと1回 約0.13秒
+ここにあるのは、解析結果を「データセット」として公開するための手順です。
+圧縮していない direct 形式（2.71GB、各局面のキー・結果・最善手の番号を固定長で並べたもの）を置くので、
+ほかの言語やツールからでも、説明（[hf/README.md](README.md)）だけを見て読めます。
 
-## 1. 表を direct 形式に変換する（手元で）
+## 1. 表を direct 形式に変換する
 
 ```powershell
-uv run dobutsu-solve           # 表がまだなければ（約25分）
-uv run dobutsu-online-table    # data/hf/ に3つのファイルができる（最善手の計算に約3分）
+uv run dobutsu-solve                          # 表がまだなければ（約25分）
+uv run dobutsu-online-table --format direct   # data/hf/ に3つのファイルができる（約3分）
 ```
 
 ## 2. データセットを作ってアップロードする
 
-1. https://huggingface.co にログインし、「New Dataset」で `dobutsu-shogi-perfect` を作る（Public）
+1. https://huggingface.co にログインし、「New Dataset」でデータセットを作る（Public）
 2. `hf/README.md`（データセットの説明）を `data/hf/README.md` にコピーする。
    ライセンスを決めたら、先頭の `---` の中に `license: ...` を足す
-3. アップロードする（2.7GB。Hugging Face の CLI を使う）
+3. アップロードする（2.7GB）
 
 ```powershell
 copy hf\README.md data\hf\README.md
@@ -35,25 +35,4 @@ uvx --from huggingface_hub hf upload <ユーザー名>/dobutsu-shogi-perfect dat
 
 ```
 https://huggingface.co/datasets/<ユーザー名>/dobutsu-shogi-perfect/resolve/main/perfect_meta.json
-```
-
-## 4. ブラウザ版に設定する
-
-GitHub のリポジトリの「Settings」→「Secrets and variables」→「Actions」→「Variables」に、次を追加します。
-
-| 名前 | 値 |
-|---|---|
-| `PERFECT_DATA_URL` | `https://huggingface.co/datasets/<ユーザー名>/dobutsu-shogi-perfect/resolve/main/` |
-
-そのあと Actions の「Deploy browser version to GitHub Pages」をもう一度実行します。
-対局の設定に「Perfect（完全解析・オンライン）」「指導用AI（完全解析・オンライン）」が出れば完成です。
-
-## 手元で試す（Hugging Face を使わずに）
-
-[tools/static_range_server.mjs](../tools/static_range_server.mjs) が、Hugging Face と同じように
-Range・CORS・転送（302）に対応して `data/hf/` を配ります。
-
-```powershell
-node tools/static_range_server.mjs data/hf 8788
-cd web/frontend; $env:VITE_PERFECT_DATA_URL = "http://localhost:8788/resolve/"; npm run dev:pages
 ```

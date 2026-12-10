@@ -12,6 +12,7 @@ export interface ChildInfo {
   key: string; // 子局面の正規化キー（16進）
   terminal: "win" | "loss" | null; // この手で決着するなら、指した側から見た勝敗
   repetition_loss: boolean;
+  opp_wins_now?: boolean; // 子局面で相手がすぐ勝てる（圧縮版の表には入っていない）
 }
 
 export type Outcome = "win" | "loss" | "unknown" | "not_in_table";

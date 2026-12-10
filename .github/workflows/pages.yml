@@ -1,5 +1,7 @@
 # ブラウザ版を GitHub Pages に公開する。
 # C++ エンジンを Emscripten で WebAssembly にし、画面（React）と一緒にビルドする。
+# 完全解析の表もここで作る（全局面を解析し、圧縮版にしてサイトに入れる）。
+# 表は作り方（C++ コアと変換ツール）が変わらない限りキャッシュを使うので、解析し直すのは変わったときだけ。
 name: Deploy browser version to GitHub Pages
 
 on:
@@ -9,6 +11,8 @@ on:
       - "core/**"
       - "web/frontend/**"
       - "CMakeLists.txt"
+      - "pyproject.toml"
+      - "python/dobutsu/*.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -24,8 +28,29 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
+      # ---- 完全解析の表（圧縮版、約150MB）----
+      - name: Restore perfect table
+        id: table
+        uses: actions/cache@v4
+        with:
+          path: data/pages
+          key: perfect-compact-${{ hashFiles('core/src/**', 'core/include/**', 'core/bindings/**', 'python/dobutsu/solve.py', 'python/dobutsu/compact_table.py') }}
+
+      - uses: astral-sh/setup-uv@v6
+        if: steps.table.outputs.cache-hit != 'true'
+
+      - name: Solve the game and compress the table
+        if: steps.table.outputs.cache-hit != 'true'
+        run: |
+          uv sync
+          uv run dobutsu-solve          # 全局面の後退解析（約25分・メモリ約6GB）
+          uv run dobutsu-online-table   # 圧縮版にする → data/pages/
+          rm -f data/perfect.bin
+          ls -la data/pages
 
       - uses: mymindstorm/setup-emsdk@v14
         with:
@@ -46,14 +71,14 @@ jobs:
       - name: Build site
         working-directory: web/frontend
         env:
-          # 完全解析の表の置き場所（リポジトリの変数）。どちらも空なら Perfect は出さない
-          #   PERFECT_DATA_URL: Hugging Face のデータセットの .../resolve/main/（優先）
-          #   PERFECT_API_URL : GAS の Web アプリの URL
-          VITE_PERFECT_DATA_URL: ${{ vars.PERFECT_DATA_URL }}
-          VITE_PERFECT_API: ${{ vars.PERFECT_API_URL }}
+          # 完全解析の表は、サイトの perfect/ に置いたものを読む
+          VITE_PERFECT_DATA_URL: ./perfect/
         run: |
           npm ci
           npm run build:pages
+          mkdir -p dist-pages/perfect
+          cp ../../data/pages/* dist-pages/perfect/
+          du -sh dist-pages dist-pages/perfect
 
       - uses: actions/upload-pages-artifact@v3
         with:

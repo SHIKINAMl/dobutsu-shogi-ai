@@ -65,4 +65,19 @@ int evaluate(const Position& pos, const EvalWeights& w) {
   return score;
 }
 
+std::vector<Move> table_move_order(const Position& pos) {
+  MoveList ml;
+  pos.generate_moves(ml);
+  std::vector<std::pair<int, Move>> scored;
+  for (Move m : ml) {
+    const Position c = pos.after(m);
+    const int s = c.is_terminal() ? (c.status() == win_for(pos.side_to_move()) ? kMate : -kMate) : -evaluate(c);
+    scored.push_back({s, m});
+  }
+  std::stable_sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+  std::vector<Move> out;
+  for (const auto& sm : scored) out.push_back(sm.second);
+  return out;
+}
+
 }  // namespace dobutsu

@@ -1,6 +1,8 @@
 // 評価関数（探索の末端で局面の良し悪しを点数にする）
 #pragma once
 
+#include <vector>
+
 #include "dobutsu/position.hpp"
 
 namespace dobutsu {
@@ -26,5 +28,10 @@ struct EvalWeights {
 //   2. 相手がトライしていて、そのライオンを取れない   → 負け
 //   3. 自分のライオンが、相手に取られない最奥のマスへ動ける → 勝ち
 int evaluate(const Position& pos, const EvalWeights& w = {});
+
+// 合法手を「1手読みで良さそうな順」に並べたもの（勝ちになる手 → 評価値の高い順。同点は生成順）。
+// 完全解析の圧縮版の表は、最善手をこの並びでの順位で持つ（最善手はたいてい上位なので、よく縮む）。
+// 表を作る側（Python）と読む側（ブラウザの WebAssembly）で同じ並びになる必要があるので、変えるときは表も作り直す
+std::vector<Move> table_move_order(const Position& pos);
 
 }  // namespace dobutsu

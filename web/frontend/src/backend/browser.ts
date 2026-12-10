@@ -16,7 +16,7 @@ export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean }
 
 // ---------- Worker の呼び出し ----------
 
-type Method = "state" | "think" | "analyze" | "children" | "canonical_child_key";
+type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key";
 
 class EngineWorker {
   private worker = new Worker(new URL("../engine.worker.ts", import.meta.url), { type: "module" });
@@ -66,12 +66,12 @@ const AGENTS: AgentSpec[] = [
   // 完全解析の表をネット上から引く（PERFECT_DATA_URL か PERFECT_API が設定されているときだけ）
   ...(PERFECT_MODE ? [
     {
-      kind: "teacher", label: "指導用AI（完全解析・オンライン）", description: "完全解析をもとに、最善手を指す確率を調整できる。表はネット上から読み込む。",
+      kind: "teacher", label: "指導用AI（完全解析・オンライン）", description: "完全解析をもとに、最善手を指す確率を調整できる。表は必要な部分だけ読み込む。",
       params: [{ name: "accuracy", label: "最善手を指す確率", type: "float" as const, default: 0.7, min: 0, max: 1, step: 0.05 }],
       needs_perfect_table: true, available: true,
     },
     {
-      kind: "perfect", label: "Perfect（完全解析・オンライン）", description: "全局面の解析結果を引いて、つねに最善手を指す。表はネット上から読み込む。",
+      kind: "perfect", label: "Perfect（完全解析・オンライン）", description: "全局面の解析結果を引いて、つねに最善手を指す。表は必要な部分だけ読み込む。",
       params: [], needs_perfect_table: true, available: true,
     },
   ] : []),
@@ -168,8 +168,8 @@ async function runAi(s: Session) {
               key: c.key,
               children: c.moves,
               childKeyOf: async (key, id) => {
-                const k = await engine().aux.call<{ key?: string; error?: string }>("canonical_child_key", key, id);
-                if (!k.key) throw new Error(k.error ?? "canonical_child_key");
+                const k = await engine().aux.call<{ key?: string; error?: string }>("ranked_child_key", key, id);
+                if (!k.key) throw new Error(k.error ?? "ranked_child_key");
                 return k.key;
               },
               safeMoves: async () => {

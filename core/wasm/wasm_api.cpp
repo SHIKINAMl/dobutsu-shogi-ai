@@ -221,7 +221,19 @@ std::string children(const std::string& start, const std::string& moves) {
         } else {
           o << "null";
         }
-        o << ",\"repetition_loss\":" << (g.would_lose_by_repetition(m) ? "true" : "false") << "}";
+        // 相手がすぐ勝てる（ライオンを取れる・トライできる）子局面は、圧縮版の表に入っていない（相手の1手勝ち）
+        bool opp_wins_now = false;
+        if (!c.is_terminal()) {
+          for (Move r : c.legal_moves()) {
+            const Position cc = c.after(r);
+            if (cc.is_terminal() && cc.status() == win_for(c.side_to_move())) {
+              opp_wins_now = true;
+              break;
+            }
+          }
+        }
+        o << ",\"repetition_loss\":" << (g.would_lose_by_repetition(m) ? "true" : "false")
+          << ",\"opp_wins_now\":" << (opp_wins_now ? "true" : "false") << "}";
         first = false;
       }
     }
@@ -233,15 +245,15 @@ std::string children(const std::string& start, const std::string& moves) {
 }
 
 /**
- * 表に保存した最善手（正規化した向きの局面 key での手番号 move_id）を指したあとの局面の正規化キー。
- * children() の各手の key と比べれば、実際の局面でどの手に当たるかが分かる。
+ * 表に保存した最善手（正規化した向きの局面 key で、table_move_order() の並びでの順位 rank）を
+ * 指したあとの局面の正規化キー。children() の各手の key と比べれば、実際の局面でどの手に当たるかが分かる。
  */
-std::string canonical_child_key(const std::string& key_hex, int move_id) {
+std::string ranked_child_key(const std::string& key_hex, int rank) {
   try {
     const Position p = Position::from_key(std::stoull(key_hex, nullptr, 16));
-    const Move m = Move::from_id(move_id);
-    if (!m.is_valid() || !p.is_legal(m)) return "{\"error\":\"invalid move\"}";
-    return "{\"key\":" + q(hex_key(p.after(m).canonical_key())) + "}";
+    const std::vector<Move> order = table_move_order(p);
+    if (rank < 0 || rank >= int(order.size())) return "{\"error\":\"invalid rank\"}";
+    return "{\"key\":" + q(hex_key(p.after(order[rank]).canonical_key())) + "}";
   } catch (const std::exception& e) {
     return error_json(e);
   }
@@ -256,6 +268,6 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("think", &think);
   emscripten::function("analyze", &analyze);
   emscripten::function("children", &children);
-  emscripten::function("canonical_child_key", &canonical_child_key);
+  emscripten::function("ranked_child_key", &ranked_child_key);
   emscripten::function("seed", &seed);
 }

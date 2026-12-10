@@ -19,7 +19,7 @@ size_categories:
 - どちらも勝ちに持ち込めない局面は 2,682,700
 
 作成プログラムと詳しい説明: https://github.com/SHIKINAMl/dobutsu-shogi-ai
-このデータを使ってブラウザで Perfect AI と対局できます: https://shikinaml.github.io/dobutsu-shogi-ai/
+同じ解析結果（圧縮版）を使って、ブラウザで Perfect AI と対局できます: https://shikinaml.github.io/dobutsu-shogi-ai/
 
 ## ルール
 

@@ -61,7 +61,9 @@ class PerfectTable {
   // 表の各局面（keys_ と同じ順）の最善手の番号（Move::id、正規化した向きでの手）。合法手がなければ kNoBestMove。
   // 同じ良さの手が複数あるときは、生成順で最初の手。threads=0 なら CPU のコア数ぶん並列に計算する
   static constexpr uint8_t kNoBestMove = 255;
-  std::vector<uint8_t> best_moves(int threads = 0) const;
+  // as_rank=true なら、手の番号の代わりに table_move_order() の並びでの順位（0 から）を返す。
+  // 同じ良さの手が複数あるときは、その並びで最初の手
+  std::vector<uint8_t> best_moves(int threads = 0, bool as_rank = false) const;
   const std::vector<uint64_t>& keys() const { return keys_; }
 
  private:

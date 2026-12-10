@@ -1,5 +1,7 @@
 #include "dobutsu/solver.hpp"
 
+#include "dobutsu/eval.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -334,7 +336,7 @@ std::vector<MoveValue> PerfectTable::move_values(const Position& pos) const {
   return out;
 }
 
-std::vector<uint8_t> PerfectTable::best_moves(int threads) const {
+std::vector<uint8_t> PerfectTable::best_moves(int threads, bool as_rank) const {
   // 手の良さ: 勝ちは早いほど、負けは遅いほど良い（Python の perfect.rank_key と同じ順）
   auto rank = [](const PerfectValue& v) {
     switch (v.outcome) {
@@ -350,6 +352,21 @@ std::vector<uint8_t> PerfectTable::best_moves(int threads) const {
     for (size_t i = lo; i < hi; ++i) {
       const Position p = Position::from_key(keys_[i]);
       int best = -1;
+      if (as_rank) {
+        const std::vector<Move> order = table_move_order(p);
+        for (size_t j = 0; j < order.size(); ++j) {
+          const Position c = p.after(order[j]);
+          PerfectValue v = probe(c);
+          if (v.outcome == PerfectValue::WIN) v = {PerfectValue::LOSS, v.distance + 1};
+          else if (v.outcome == PerfectValue::LOSS) v = {PerfectValue::WIN, v.distance + 1};
+          const int r = rank(v);
+          if (r > best) {
+            best = r;
+            out[i] = uint8_t(j);
+          }
+        }
+        continue;
+      }
       for (const MoveValue& mv : move_values(p)) {
         const int r = rank(mv.value);
         if (r > best) {

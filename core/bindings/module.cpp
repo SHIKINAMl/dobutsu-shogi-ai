@@ -137,6 +137,8 @@ PYBIND11_MODULE(_core, m) {
       .def_readwrite("control", &EvalWeights::control)
       .def_readwrite("hanging_ratio", &EvalWeights::hanging_ratio);
 
+  m.def("table_move_order", &table_move_order, py::arg("position"),
+        "合法手を1手読みで良さそうな順に並べたもの（圧縮版の表が最善手を順位で持つときの並び）");
   m.def("evaluate", [](const Position& p, const EvalWeights& w) {
         if (p.is_terminal()) throw std::invalid_argument("evaluate() needs an ongoing position");
         return evaluate(p, w);
@@ -254,15 +256,16 @@ PYBIND11_MODULE(_core, m) {
       .def("probe", &PerfectTable::probe, py::arg("position"), "局面の結果（手番側から見て）")
       .def("move_values", &PerfectTable::move_values, py::arg("position"),
            "合法手それぞれの結果（その手を指した側から見て）")
-      .def("best_moves", [](const PerfectTable& t, int threads) {
+      .def("best_moves", [](const PerfectTable& t, int threads, bool as_rank) {
             std::vector<uint8_t> v;
             {
               py::gil_scoped_release release;
-              v = t.best_moves(threads);
+              v = t.best_moves(threads, as_rank);
             }
             return py::bytes(reinterpret_cast<const char*>(v.data()), v.size());
-          }, py::arg("threads") = 0,
-          "各局面の最善手の番号（正規化した向きでの Move.id）を、表の並び順で bytes として返す");
+          }, py::arg("threads") = 0, py::arg("as_rank") = false,
+          "各局面の最善手を、表の並び順で bytes として返す。正規化した向きでの Move.id か、"
+          "as_rank=True なら table_move_order() での順位。255 は合法手なし");
 
   m.def("solve", [](const Position& start, int table_log2, bool verbose) {
         SolveStats st;

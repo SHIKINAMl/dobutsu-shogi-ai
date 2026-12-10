@@ -22,7 +22,9 @@
     perfect_index.bin   各区画の先頭のキー（gas 形式と同じ）
     perfect_meta.json
 
-    uv run dobutsu-online-table                   # data/perfect.bin → data/hf/（direct 形式）
+    uv run dobutsu-online-table --format direct   # data/perfect.bin → data/hf/（direct 形式）
+
+ブラウザ版（GitHub Pages）が使うのは、さらに圧縮した「compact 形式」（compact_table.py、既定）。
 """
 
 from __future__ import annotations
@@ -159,14 +161,17 @@ class BlockTableReader:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="完全解析の表を、ブラウザ版用の区画形式に変換する")
-    ap.add_argument("--format", choices=["direct", "gas"], default="direct",
-                    help="direct: ブラウザが直接読む（Hugging Face 用）／gas: GAS が読む")
+    ap.add_argument("--format", choices=["compact", "direct", "gas"], default="compact",
+                    help="compact: 圧縮版（GitHub Pages に置く。compact_table.py）／"
+                         "direct: 圧縮なし（Hugging Face 用）／gas: GAS が読む")
     ap.add_argument("--src", type=Path, default=default_table_path())
     ap.add_argument("--out", type=Path, default=None, help="出力先（省略時 data/hf または data/online）")
     args = ap.parse_args()
+    from .compact_table import convert_compact
+
     if args.out is None:
-        args.out = default_table_path().parent / ("hf" if args.format == "direct" else "online")
-    meta = (convert_direct if args.format == "direct" else convert)(args.src, args.out)
+        args.out = default_table_path().parent / {"compact": "pages", "direct": "hf", "gas": "online"}[args.format]
+    meta = {"compact": convert_compact, "direct": convert_direct, "gas": convert}[args.format](args.src, args.out)
     sizes = {p.name: p.stat().st_size for p in sorted(args.out.iterdir())}
     print(json.dumps(meta, ensure_ascii=False))
     for name, size in sizes.items():

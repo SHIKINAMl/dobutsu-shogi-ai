@@ -1,14 +1,14 @@
-// Hugging Face の代わりに、手元で表のファイルを配るサーバー（ブラウザ版の動作確認用）。
+// 手元で表のファイルを配るサーバー（ブラウザ版の動作確認用。Hugging Face のような転送つきの置き場所を真似る）。
 // Range（範囲指定の読み込み）と CORS に対応し、Hugging Face と同じように
 // /resolve/<ファイル> へのアクセスを、署名付きURL風の /files/<ファイル>?sig=... へ転送（302）する。
 //
-//   node tools/static_range_server.mjs [フォルダ=data/hf] [ポート=8788]
+//   node tools/static_range_server.mjs [フォルダ=data/pages] [ポート=8788]
 //   ブラウザ版を VITE_PERFECT_DATA_URL=http://localhost:8788/resolve/ でビルドすると、これを使う。
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
-const [dir = "data/hf", port = "8788"] = process.argv.slice(2);
+const [dir = "data/pages", port = "8788"] = process.argv.slice(2);
 const counts = { redirect: 0, range: 0, full: 0 };
 
 http.createServer((req, res) => {

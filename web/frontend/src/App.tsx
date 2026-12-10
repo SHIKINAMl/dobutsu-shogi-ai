@@ -167,7 +167,7 @@ export default function App() {
         <span className="muted small">
           {backendInfo.mode === "browser"
             ? (backendInfo.perfectOnline
-              ? "ブラウザ版：C++のエンジンを WebAssembly で動かしています。完全解析の表（2.5億局面）はネット上から必要な部分だけ読み込みます"
+              ? "ブラウザ版：C++のエンジンを WebAssembly で動かしています。完全解析の表（2.5億局面を137MBに圧縮）から、必要な部分だけを読み込みます"
               : "ブラウザ版：C++のエンジンを WebAssembly で動かしています（完全解析のAIはローカル版のみ）")
             : `完全解析: ${{ ready: "読み込み済み", loading: "読み込み中…", missing: "表がありません（uv run dobutsu-solve）", error: "読み込み失敗" }[status?.perfect ?? "missing"]}`}
         </span>

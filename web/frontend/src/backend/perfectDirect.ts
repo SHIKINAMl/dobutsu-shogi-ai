@@ -1,8 +1,10 @@
-// ブラウザ版の Perfect / 指導用AI（表を Hugging Face などの静的なファイル置き場から直接読む版）。
+// ブラウザ版の Perfect / 指導用AI（完全解析の表の圧縮版を、GitHub Pages などから直接読む）。
 //
-// 表は direct 形式（python/dobutsu/online_table.py）。各局面に「最善手」も入っているので、
-// 1手につき「今の局面」1つだけを引けばよい（Range で約45KBの区画を1回読む）。
-// 索引（約480KB）は最初に1回だけ読む。
+// 表は compact 形式（python/dobutsu/compact_table.py に詳しい説明）。
+// - 各局面に最善手（1手読みで並べた順位）が入っているので、1手につき「今の局面」1つだけを引けばよい
+// - 4,096局面ずつ deflate で圧縮した区画（約2KB）を HTTP の範囲指定（Range）で1つ読み、ブラウザ標準の機能で解凍する
+// - 勝ち1手の局面（ライオンを取れる・トライできる）は表にない。表を引く前に、エンジンで確かめる
+// 索引（約720KB）は最初に1回だけ読む。
 
 import type { AiInfo } from "../types";
 import { cmp, moveValue, pick, type ChildInfo } from "./perfectOnline";
@@ -13,38 +15,50 @@ export const PERFECT_DATA_URL: string = (() => {
   return u && !u.endsWith("/") ? u + "/" : u;
 })();
 
+const FORMAT = "dobutsu-perfect-compact-1";
+const WIN_IN_1 = 0x8000 | 1;
+
 interface Meta {
   format: string;
   count: number;
-  block_size: number;
   num_blocks: number;
-  entry_bytes: number;
+}
+
+interface Index {
+  meta: Meta;
+  firstKeys: BigUint64Array;
+  offsets: BigUint64Array;
 }
 
 interface Block {
-  view: DataView;
-  n: number;
+  keys: BigUint64Array;
+  values: Uint16Array;
+  ranks: Uint8Array;
 }
 
-let loading: Promise<{ meta: Meta; index: DataView }> | null = null;
-let directUrl: string | null = null; // 転送（リダイレクト）先の URL。毎回の転送を省くために覚えておく
+let loading: Promise<Index> | null = null;
+let directUrl: string | null = null; // 転送（リダイレクト）されたときの転送先。毎回の転送を省く
 const blocks = new Map<number, Block>();
-const MAX_BLOCKS = 256; // 覚えておく区画の数（約11MB）
+const MAX_BLOCKS = 512; // 覚えておく区画の数（解凍後で約23MB）
 
-function loadIndex() {
+const fileUrl = (name: string) => new URL(name, new URL(PERFECT_DATA_URL, location.href)).href;
+
+function loadIndex(): Promise<Index> {
   loading ??= (async () => {
-    const [m, ix] = await Promise.all([
-      fetch(PERFECT_DATA_URL + "perfect_meta.json").then((r) => {
-        if (!r.ok) throw new Error(`perfect_meta.json: HTTP ${r.status}`);
+    const [meta, ix] = await Promise.all([
+      fetch(fileUrl("perfect_compact_meta.json")).then((r) => {
+        if (!r.ok) throw new Error(`perfect_compact_meta.json: HTTP ${r.status}`);
         return r.json() as Promise<Meta>;
       }),
-      fetch(PERFECT_DATA_URL + "perfect_index.bin").then((r) => {
-        if (!r.ok) throw new Error(`perfect_index.bin: HTTP ${r.status}`);
+      fetch(fileUrl("perfect_compact_index.bin")).then((r) => {
+        if (!r.ok) throw new Error(`perfect_compact_index.bin: HTTP ${r.status}`);
         return r.arrayBuffer();
       }),
     ]);
-    if (m.format !== "dobutsu-perfect-direct-1") throw new Error(`表の形式が違います: ${m.format}`);
-    return { meta: m, index: new DataView(ix) };
+    if (meta.format !== FORMAT) throw new Error(`表の形式が違います: ${meta.format}`);
+    const nb = meta.num_blocks;
+    if (ix.byteLength !== 8 * (2 * nb + 1)) throw new Error("perfect_compact_index.bin の大きさが合いません");
+    return { meta, firstKeys: new BigUint64Array(ix, 0, nb), offsets: new BigUint64Array(ix, 8 * nb, nb + 1) };
   })().catch((e) => {
     loading = null; // 次の呼び出しでやり直す
     throw e;
@@ -54,7 +68,7 @@ function loadIndex() {
 
 async function fetchRange(start: number, end: number): Promise<ArrayBuffer> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const url = directUrl ?? PERFECT_DATA_URL + "perfect_direct.bin";
+    const url = directUrl ?? fileUrl("perfect_compact.bin");
     let res: Response;
     try {
       res = await fetch(url, { headers: { Range: `bytes=${start}-${end}` } });
@@ -63,7 +77,7 @@ async function fetchRange(start: number, end: number): Promise<ArrayBuffer> {
       throw new Error("完全解析の表を読み込めませんでした（ネットワーク）");
     }
     if (res.status === 206) {
-      if (res.url && res.url !== url) directUrl = res.url;
+      if (res.redirected && res.url) directUrl = res.url;
       return res.arrayBuffer();
     }
     res.body?.cancel();
@@ -74,42 +88,65 @@ async function fetchRange(start: number, end: number): Promise<ArrayBuffer> {
   throw new Error("完全解析の表を読み込めませんでした");
 }
 
-async function getBlock(b: number, meta: Meta): Promise<Block> {
+async function inflate(data: ArrayBuffer): Promise<Uint8Array> {
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** 区画を解凍して、キー（差を足し戻す）・結果の値・最善手の順位に分ける（compact_table.decode_block と同じ） */
+function decodeBlock(raw: Uint8Array, firstKey: bigint): Block {
+  if (raw.length % 11 !== 0) throw new Error("完全解析の表の区画が壊れています");
+  const n = raw.length / 11;
+  const keys = new BigUint64Array(n);
+  let k = firstKey;
+  for (let i = 0; i < n; i++) {
+    // 差は8バイトをバイトの位置ごとに分けて持っている。下位4バイトと上位4バイトを別々に組み立てる
+    const lo = (raw[i] | raw[n + i] << 8 | raw[2 * n + i] << 16 | raw[3 * n + i] << 24) >>> 0;
+    const hi = (raw[4 * n + i] | raw[5 * n + i] << 8 | raw[6 * n + i] << 16 | raw[7 * n + i] << 24) >>> 0;
+    k += (BigInt(hi) << 32n) | BigInt(lo);
+    keys[i] = k;
+  }
+  const values = new Uint16Array(n);
+  for (let i = 0; i < n; i++) values[i] = raw[8 * n + i] | raw[9 * n + i] << 8;
+  return { keys, values, ranks: raw.slice(10 * n) };
+}
+
+async function getBlock(b: number, ix: Index): Promise<Block> {
   const hit = blocks.get(b);
   if (hit) return hit;
-  const n = Math.min(meta.block_size, meta.count - b * meta.block_size);
-  const start = b * meta.block_size * meta.entry_bytes;
-  const buf = await fetchRange(start, start + n * meta.entry_bytes - 1);
-  if (buf.byteLength !== n * meta.entry_bytes) throw new Error("完全解析の表の読み込みが途中で切れました");
-  const block = { view: new DataView(buf), n };
+  const start = Number(ix.offsets[b]);
+  const end = Number(ix.offsets[b + 1]) - 1;
+  const buf = await fetchRange(start, end);
+  if (buf.byteLength !== end - start + 1) throw new Error("完全解析の表の読み込みが途中で切れました");
+  const block = decodeBlock(await inflate(buf), ix.firstKeys[b]);
   if (blocks.size >= MAX_BLOCKS) blocks.delete(blocks.keys().next().value!);
   blocks.set(b, block);
   return block;
 }
 
-/** 局面の正規化キー（16進）→ { value: 元の表と同じ値, best: 最善手の番号 }。表になければ null */
+/** 局面の正規化キー（16進）→ { value: 元の表と同じ値, best: 最善手の順位 }。表になければ null */
 export async function lookupDirect(keyHex: string): Promise<{ value: number; best: number } | null> {
-  const { meta, index } = await loadIndex();
+  const ix = await loadIndex();
   const key = BigInt("0x" + keyHex);
   let lo = 0;
-  let hi = meta.num_blocks;
+  let hi = ix.meta.num_blocks;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (index.getBigUint64(mid * 8, true) <= key) lo = mid + 1;
+    if (ix.firstKeys[mid] <= key) lo = mid + 1;
     else hi = mid;
   }
   const b = lo - 1;
   if (b < 0) return null;
-  const { view, n } = await getBlock(b, meta);
+  const { keys, values, ranks } = await getBlock(b, ix);
   lo = 0;
-  hi = n;
+  hi = keys.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (view.getBigUint64(mid * 8, true) < key) lo = mid + 1;
+    if (keys[mid] < key) lo = mid + 1;
     else hi = mid;
   }
-  if (lo >= n || view.getBigUint64(lo * 8, true) !== key) return null;
-  return { value: view.getUint16(n * 8 + lo * 2, true), best: view.getUint8(n * 10 + lo) };
+  if (lo >= keys.length || keys[lo] !== key) return null;
+  return { value: values[lo], best: ranks[lo] };
 }
 
 function scoreOf(value: number): number | null {
@@ -121,8 +158,8 @@ function scoreOf(value: number): number | null {
 export interface DirectContext {
   key: string; // 今の局面の正規化キー
   children: ChildInfo[];
-  /** 正規化した向きの局面 key で手 moveId を指したあとの、正規化キー（wasm で計算） */
-  childKeyOf: (key: string, moveId: number) => Promise<string>;
+  /** 正規化した向きの局面 key で、順位 rank の手を指したあとの正規化キー（wasm で計算） */
+  childKeyOf: (key: string, rank: number) => Promise<string>;
   /** 指導用AIのランダムな手の候補（すぐ負けが決まる手と千日手で負ける手を除いた手） */
   safeMoves: () => Promise<string[]>;
 }
@@ -136,7 +173,7 @@ export async function selectPerfectDirect(ctx: DirectContext, accuracy = 1): Pro
   if (children.length === 0) throw new Error("no legal move");
   const info = (score: number | null): AiInfo => ({ score, depth: null, nodes: null, seconds: null, pv: [] });
 
-  // この手で勝てるなら、表を引かずに指す
+  // この手で勝てるなら、表を引かずに指す（勝ち1手の局面は表に入っていない）
   const winNow = children.filter((c) => c.terminal === "win" && !c.repetition_loss);
   if (winNow.length) return { move: pick(winNow).move, info: info(100000 - 1) };
 
@@ -154,9 +191,14 @@ export async function selectPerfectDirect(ctx: DirectContext, accuracy = 1): Pro
     if (same.length) return { move: pick(same).move, info: info(scoreOf(entry.value)) };
   }
 
-  // 最善手が千日手で負けになる（または見つからない）ときだけ、合法手それぞれの子局面を引いて選び直す
-  const raw = await Promise.all(children.map((c) => (c.terminal ? null : lookupDirect(c.key))));
-  const values = children.map((c, i) => moveValue(c, raw[i]?.value ?? null)).sort((a, b) => cmp(a.rank, b.rank));
+  // 最善手が千日手で負けになる（または見つからない）ときだけ、合法手それぞれの子局面を引いて選び直す。
+  // 相手がすぐ勝てる子局面は表にないので、値（相手の勝ち1手）をここで補う
+  const raw = await Promise.all(children.map(async (c) => {
+    if (c.terminal) return null;
+    if (c.opp_wins_now) return WIN_IN_1;
+    return (await lookupDirect(c.key))?.value ?? null;
+  }));
+  const values = children.map((c, i) => moveValue(c, raw[i])).sort((a, b) => cmp(a.rank, b.rank));
   const best = values.filter((v) => cmp(v.rank, values[0].rank) === 0);
   return { move: pick(best).move, info: info(scoreOf(entry.value)) };
 }

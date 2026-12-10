@@ -16,7 +16,7 @@ and search agents measured against that perfect solution. Playable in the browse
 ### ▶ [ブラウザで遊ぶ（GitHub Pages）](https://shikinaml.github.io/dobutsu-shogi-ai/)
 
 インストール不要です。AIと対局したり、AI同士の対局を観戦したり、1手ごとに「この手で勝てるか」を解析したりできます。
-探索AIはブラウザの中（WebAssembly）で動き、完全解析のAIは2.7GBの解析表から必要な部分だけをネット経由で読み込みます。
+探索AIはブラウザの中（WebAssembly）で動き、完全解析のAIは137MBに圧縮した解析表から、1手につき数KBだけを読み込みます。
 
 ---
 
@@ -27,7 +27,7 @@ and search agents measured against that perfect solution. Playable in the browse
 - **正解を物差しにしたAIの比較**：2,000局面で、各AIが完全解析の最善手を選んだ割合を計測（[結果](#-結果)）
 - **探索の工夫の効果を計測**：αβ枝刈り・手の並べ替え・置換表で、同じ深さ7の探索の読む局面数が約1/1,400に
 - **1つのC++コアを3か所で使う**：Python（pybind11）、ブラウザ（WebAssembly・217KB）、テスト（C++）で同じコードを使用
-- **サーバーなしで完全解析AIをWeb公開**：解析表を Hugging Face に置き、ブラウザがHTTPの範囲指定で1手につき約45KBだけ読む方式を設計
+- **解析表を何も失わずに1/17へ圧縮**：2.35GBの解析表に最善手まで入れて、137MBに。GitHub Pages に置き、サーバーなしでブラウザから完全解析AIと対局できる（[しくみ](#-解析表の圧縮)）
 
 ---
 
@@ -167,7 +167,7 @@ flowchart TB
   subgraph pages["ブラウザ版（GitHub Pages）"]
     WK["Web Worker"]
     WASM["WebAssembly（Emscripten）"]
-    HF[("Hugging Face の解析表<br/>HTTP の範囲指定で読む")]
+    HF[("圧縮した解析表 137MB<br/>HTTP の範囲指定で読む")]
   end
   CORE["C++20 コア（同じソース）<br/>ビットボード・合法手・千日手・評価関数・AlphaBeta・後退解析"]
   UI -- "REST / WebSocket" --> API
@@ -185,15 +185,57 @@ flowchart TB
 - **ビットボード**：12マスを16ビット整数で表し、駒の利きや合法手をビット演算で求める。手は「元のマス×12＋行き先」の180通りの番号で表す
 - **後退解析を2.5億局面でメモリに収める**：局面を58ビットのキーに詰め、手番・左右の対称性で同じ局面をまとめる。ライオンを取れる局面を広げないことで、列挙する局面数を大きく減らした
 - **千日手ルールと完全解析の両立**：手順に依存する千日手は表に含めず、対局中に「3回目を作る手」を候補から外して扱う
-- **サーバーなしの完全解析AI**：
-  1手ごとに合法手すべての子局面を引くと、Hugging Face への問い合わせが1手に十数回になり数秒かかった。
-  そこで全局面の最善手を事前に計算して表に入れ（全コアで約3分）、1手につき今の局面1つだけを引く形にした。
-  表は4,096局面ずつの区画に分け、ブラウザは約480KBの索引で区画を決めて、その区画（約45KB）だけを読む。
-  転送先の署名付きURLを覚えて転送を省き、1回の読み込みは約0.13秒
-- **テスト**：C++のテスト（9,889チェック。合法手の数を素朴な実装と照合する perft を含む）、Python のテスト46件。
-  ブラウザ用の表の引き方は Python でも同じ手順を実装してテストし、ブラウザ版は Perfect 同士が78手で後手勝ちになることを確認
+- **サーバーなしの完全解析AI**：解析表を圧縮して GitHub Pages に置き、ブラウザが1手につき区画1つ（平均5.3KB）だけを読む（次の節）
+- **テスト**：C++のテスト（9,889チェック。合法手の数を素朴な実装と照合する perft を含む）、Python のテスト48件。
+  圧縮版の表は Python でも同じ手順で読んで元の表と照合し、ブラウザ版は Perfect 同士が78手で後手勝ちになることを確認
 
 詳しい設計は [docs/DESIGN.md](docs/DESIGN.md) にあります。
+
+---
+
+## 🗜 解析表の圧縮
+
+完全解析の表は、2.5億局面の「キー（8バイト）＋結果（2バイト）」で **2.35GB** あります。
+ブラウザ版で使うために、各局面の最善手を足したうえで、何も失わずに **137MB**（約1/17）まで圧縮しました。
+GitHub Pages（サイト全体で1GBまで）にそのまま置けるので、表を引くためのサーバーは要りません。
+
+### なぜ最善手を入れるのか
+
+最善手が入っていないと、1手指すたびに合法手それぞれの子局面（十数個）を引く必要があります。
+ネット越しに読む場合、1回の読み込みには往復の時間がかかるので、1手に数秒かかりました。
+そこで全局面の最善手を事前に計算して表に入れ（全コアで約3分）、**1手につき今の局面1つだけ**を引けばよい形にしました。
+
+### 4つの工夫
+
+| 工夫 | 内容 | 大きさ |
+|---|---|---:|
+| （元） | キー8＋結果2＋最善手1バイトを固定長で並べる | 2.71GB |
+| ① 区画ごとに圧縮 | 4,096局面ずつの区画に分け、区画ごとに deflate で圧縮 | 約266MB |
+| ② 勝ち1手の局面を外す | ライオンを取れる・トライできる局面（全体の57%）は、ブラウザのエンジンが表を引かずに同じ答えを出せる | 約166MB |
+| ③ 最善手を「順位」で持つ | 手の番号（0〜179）の代わりに、1手読みで良さそうな順に並べたときの順位を持つ | 約149MB |
+| ④ ③の並びで最初の最善手を選ぶ | 同じ良さの最善手が複数あるとき、その並びで最も上位の手を選んで、順位をさらに小さくする | **137MB**（実測） |
+
+（①〜③は、区画を抜き出して測った見積もり）
+
+- **キーは「差」だけを持つ**：キーを小さい順に並べると、隣どうしの差は小さく、上位のバイトはほとんど0になる。
+  差を「最下位バイトだけ」「2番目のバイトだけ」…とバイトの位置ごとに並べ替えてから圧縮すると、キーは1局面あたり約1ビットまで縮む
+- **最善手の順位**：最善手はたいてい1手読みでも上位に来るので、順位は0や1ばかりになり、よく縮む。
+  並べ方は同じC++のコードで決めるので、表を作る側（Python）と読む側（ブラウザの WebAssembly）で必ず一致する
+- **区画ごとに圧縮する理由**：表全体をまとめて圧縮すればもっと縮むが、1局面を引くのに全体の解凍が要る。
+  区画に分ければ、HTTP の範囲指定（Range）で区画1つ（平均5.3KB）だけを読める。
+  deflate はブラウザが標準で解凍できる（`DecompressionStream`）ので、解凍用のライブラリも要らない
+
+結果として、1局面あたり約4.4ビット（表に残した局面あたり約10ビット）になりました。
+勝ち1手の局面は表から外しただけで、解析そのものは全局面ぶん残っています。
+ブラウザ版は、Perfect 同士の1局（78手）で、索引416KBを含めて合計約880KBを読み込みました。
+
+### 公開の流れ
+
+表はリポジトリに入れていません。GitHub Pages への公開時に、GitHub Actions が全局面の後退解析と圧縮をして、サイトに入れます
+（[.github/workflows/pages.yml](.github/workflows/pages.yml)）。
+表の作り方（C++ コアと変換ツール）が変わらない限り、前回作った表をキャッシュから使います。
+圧縮の実装は [python/dobutsu/compact_table.py](python/dobutsu/compact_table.py)（作る側）と
+[web/frontend/src/backend/perfectDirect.ts](web/frontend/src/backend/perfectDirect.ts)（読む側）にあります。
 
 ---
 
@@ -216,7 +258,13 @@ uv run python -m dobutsu.arena alphabeta:depth=6 greedy -n 100
 
 必要なもの：Windows 11 / Visual Studio 2022 Build Tools（C++） / Python 3.12 以上 / [uv](https://docs.astral.sh/uv/) / Node.js
 
-ブラウザ版の作り方と、解析表を Hugging Face に置く手順は [hf/UPLOAD.md](hf/UPLOAD.md) にあります。
+ブラウザ版を手元で試すには、圧縮版の表を作ってから、画面を Pages 用にビルドします。
+
+```powershell
+uv run dobutsu-online-table    # data/pages/ に圧縮版の表を作る（約4分）
+node tools/static_range_server.mjs data/pages 8788
+cd web/frontend; $env:VITE_PERFECT_DATA_URL = "http://localhost:8788/resolve/"; npm run dev:pages
+```
 
 ---
 
@@ -231,7 +279,7 @@ web/frontend/    画面（React + TypeScript + Vite）
 tests/           Python のテスト（C++ のテストは core/tests/）
 tools/           計測用スクリプト、手元確認用のサーバー
 results/         計測結果
-hf/              Hugging Face に置く解析表の説明と手順
+hf/              （任意）解析データを Hugging Face で公開するための説明と手順
 gas/             （もう1つの方法）Google ドライブ + Apps Script で解析表を引く Web API
 docs/            設計書
 ```
@@ -275,4 +323,4 @@ docs/            設計書
 
 C++20 / CMake / [pybind11](https://github.com/pybind/pybind11) / [scikit-build-core](https://github.com/scikit-build/scikit-build-core) /
 [Emscripten](https://emscripten.org/) / [FastAPI](https://fastapi.tiangolo.com/) / [React](https://react.dev/) / [Vite](https://vite.dev/) /
-[NumPy](https://numpy.org/) / [pytest](https://pytest.org/) / [uv](https://docs.astral.sh/uv/) / GitHub Pages / [Hugging Face Datasets](https://huggingface.co/docs/hub/datasets)
+[NumPy](https://numpy.org/) / [pytest](https://pytest.org/) / [uv](https://docs.astral.sh/uv/) / GitHub Pages / GitHub Actions

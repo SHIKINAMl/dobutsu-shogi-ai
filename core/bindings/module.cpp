@@ -91,6 +91,7 @@ PYBIND11_MODULE(_core, m) {
           }, py::arg("move"))
       .def("key", &Position::key)
       .def("canonical_key", &Position::canonical_key)
+      .def_static("from_key", &Position::from_key, py::arg("key"), "key()（または canonical_key()）から局面を作る")
       .def("rotated", &Position::rotated)
       .def("mirrored", &Position::mirrored);
 
@@ -252,7 +253,16 @@ PYBIND11_MODULE(_core, m) {
       .def("__len__", &PerfectTable::size)
       .def("probe", &PerfectTable::probe, py::arg("position"), "局面の結果（手番側から見て）")
       .def("move_values", &PerfectTable::move_values, py::arg("position"),
-           "合法手それぞれの結果（その手を指した側から見て）");
+           "合法手それぞれの結果（その手を指した側から見て）")
+      .def("best_moves", [](const PerfectTable& t, int threads) {
+            std::vector<uint8_t> v;
+            {
+              py::gil_scoped_release release;
+              v = t.best_moves(threads);
+            }
+            return py::bytes(reinterpret_cast<const char*>(v.data()), v.size());
+          }, py::arg("threads") = 0,
+          "各局面の最善手の番号（正規化した向きでの Move.id）を、表の並び順で bytes として返す");
 
   m.def("solve", [](const Position& start, int table_log2, bool verbose) {
         SolveStats st;

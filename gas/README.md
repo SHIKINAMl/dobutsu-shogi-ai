@@ -1,5 +1,8 @@
 # 完全解析の表を引く Web API（Google ドライブ + Google Apps Script）
 
+> いまは Hugging Face に表を置いてブラウザから直接読む方式（[hf/UPLOAD.md](../hf/UPLOAD.md)）を使います。
+> こちらは、もう1つの方法として残しています（両方設定した場合は Hugging Face が優先）。
+
 ブラウザ版（GitHub Pages）で Perfect と指導用AIを使うための仕組みです。
 表は 2.5GB あって GitHub Pages には置けないので、Google ドライブに置き、
 GAS の Web アプリが「必要な区画（約40KB）だけ」を範囲指定で読んで返します。

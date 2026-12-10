@@ -232,6 +232,21 @@ std::string children(const std::string& start, const std::string& moves) {
   }
 }
 
+/**
+ * 表に保存した最善手（正規化した向きの局面 key での手番号 move_id）を指したあとの局面の正規化キー。
+ * children() の各手の key と比べれば、実際の局面でどの手に当たるかが分かる。
+ */
+std::string canonical_child_key(const std::string& key_hex, int move_id) {
+  try {
+    const Position p = Position::from_key(std::stoull(key_hex, nullptr, 16));
+    const Move m = Move::from_id(move_id);
+    if (!m.is_valid() || !p.is_legal(m)) return "{\"error\":\"invalid move\"}";
+    return "{\"key\":" + q(hex_key(p.after(m).canonical_key())) + "}";
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
 void seed(unsigned s) { rng().seed(s); }
 
 }  // namespace
@@ -241,5 +256,6 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("think", &think);
   emscripten::function("analyze", &analyze);
   emscripten::function("children", &children);
+  emscripten::function("canonical_child_key", &canonical_child_key);
   emscripten::function("seed", &seed);
 }

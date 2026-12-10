@@ -14,8 +14,8 @@ export interface ChildInfo {
   repetition_loss: boolean;
 }
 
-type Outcome = "win" | "loss" | "unknown" | "not_in_table";
-interface MoveValue {
+export type Outcome = "win" | "loss" | "unknown" | "not_in_table";
+export interface MoveValue {
   move: string;
   outcome: Outcome; // 指した側から見た結果
   distance: number;
@@ -41,7 +41,7 @@ async function lookup(keys: string[]): Promise<Map<string, number | null>> {
 }
 
 /** 子局面の値（相手から見た値）を、指した側から見た結果に直す。Python の perfect.rank_key と同じ順位付け。 */
-function moveValue(c: ChildInfo, raw: number | null): MoveValue {
+export function moveValue(c: ChildInfo, raw: number | null): MoveValue {
   let outcome: Outcome;
   let distance = 0;
   if (c.terminal) {
@@ -65,8 +65,8 @@ function moveValue(c: ChildInfo, raw: number | null): MoveValue {
   return { move: c.move, outcome, distance, rank };
 }
 
-const cmp = (a: [number, number], b: [number, number]) => b[0] - a[0] || b[1] - a[1];
-const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+export const cmp = (a: [number, number], b: [number, number]) => b[0] - a[0] || b[1] - a[1];
+export const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 /**
  * 表を引いて1手選ぶ。accuracy=1 なら Perfect（勝ちは最短、負けは最長で粘る）。

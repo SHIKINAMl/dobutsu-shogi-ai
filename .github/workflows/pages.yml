@@ -46,7 +46,10 @@ jobs:
       - name: Build site
         working-directory: web/frontend
         env:
-          # 完全解析の表を引く GAS の Web アプリの URL（リポジトリの変数 PERFECT_API_URL）。空なら Perfect は出さない
+          # 完全解析の表の置き場所（リポジトリの変数）。どちらも空なら Perfect は出さない
+          #   PERFECT_DATA_URL: Hugging Face のデータセットの .../resolve/main/（優先）
+          #   PERFECT_API_URL : GAS の Web アプリの URL
+          VITE_PERFECT_DATA_URL: ${{ vars.PERFECT_DATA_URL }}
           VITE_PERFECT_API: ${{ vars.PERFECT_API_URL }}
         run: |
           npm ci

@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#include <thread>
 
 namespace dobutsu {
 
@@ -330,6 +331,41 @@ std::vector<MoveValue> PerfectTable::move_values(const Position& pos) const {
     else if (c.outcome == PerfectValue::LOSS) v = {PerfectValue::WIN, c.distance + 1};
     out.push_back({m, v});
   }
+  return out;
+}
+
+std::vector<uint8_t> PerfectTable::best_moves(int threads) const {
+  // 手の良さ: 勝ちは早いほど、負けは遅いほど良い（Python の perfect.rank_key と同じ順）
+  auto rank = [](const PerfectValue& v) {
+    switch (v.outcome) {
+      case PerfectValue::WIN: return 3000 - v.distance;
+      case PerfectValue::LOSS: return 1000 + v.distance;
+      default: return 2000;  // UNKNOWN / NOT_IN_TABLE
+    }
+  };
+  std::vector<uint8_t> out(keys_.size(), kNoBestMove);
+  const size_t n = keys_.size();
+  if (threads <= 0) threads = int(std::max(1u, std::thread::hardware_concurrency()));
+  auto work = [&](size_t lo, size_t hi) {
+    for (size_t i = lo; i < hi; ++i) {
+      const Position p = Position::from_key(keys_[i]);
+      int best = -1;
+      for (const MoveValue& mv : move_values(p)) {
+        const int r = rank(mv.value);
+        if (r > best) {
+          best = r;
+          out[i] = uint8_t(mv.move.id());
+        }
+      }
+    }
+  };
+  std::vector<std::thread> pool;
+  const size_t chunk = (n + size_t(threads) - 1) / size_t(threads);
+  for (int t = 0; t < threads; ++t) {
+    const size_t lo = std::min(n, size_t(t) * chunk), hi = std::min(n, lo + chunk);
+    if (lo < hi) pool.emplace_back(work, lo, hi);
+  }
+  for (auto& th : pool) th.join();
   return out;
 }
 

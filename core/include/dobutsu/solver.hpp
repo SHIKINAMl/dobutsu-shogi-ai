@@ -58,6 +58,12 @@ class PerfectTable {
   PerfectValue probe(const Position& pos) const;
   std::vector<MoveValue> move_values(const Position& pos) const;
 
+  // 表の各局面（keys_ と同じ順）の最善手の番号（Move::id、正規化した向きでの手）。合法手がなければ kNoBestMove。
+  // 同じ良さの手が複数あるときは、生成順で最初の手。threads=0 なら CPU のコア数ぶん並列に計算する
+  static constexpr uint8_t kNoBestMove = 255;
+  std::vector<uint8_t> best_moves(int threads = 0) const;
+  const std::vector<uint64_t>& keys() const { return keys_; }
+
  private:
   friend PerfectTable solve(const Position&, int, SolveStats*, bool);
   std::vector<uint64_t> keys_;    // canonical_key の昇順

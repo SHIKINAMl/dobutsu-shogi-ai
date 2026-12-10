@@ -3,10 +3,10 @@
 [← README に戻る](../README.md)
 
 動物将棋の初期局面から到達できる全局面を集め、後退解析で「どの局面が、どちらの勝ちで、何手で決着するか」をすべて求めました。
-このプロジェクトの出発点である、授業で作った全探索AIを作り直し、発展させたものです。
+このプロジェクトの出発点である、授業で作った全探索AIを作り直したものです。
 
 - 実装: [core/src/solver.cpp](../core/src/solver.cpp)（C++20、1スレッド）
-- 実行: `uv run dobutsu-solve`（ノートPCで約23分、メモリ約6GB）
+- 実行: `uv run dobutsu-solve`（約23分、メモリ約6GB）
 - 解析ログ: [results/solve_log.txt](../results/solve_log.txt)
 
 ## 結果

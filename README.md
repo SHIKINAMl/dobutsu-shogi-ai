@@ -7,11 +7,8 @@
 ランダム・評価関数・探索・完全解析までの各AIが、どれだけ正しい手を選べるかを測りました。
 
 出発点は、大学の実験演習「動物将棋AIを作る」で私が作った全探索AIです。
-ソースコードを紛失していたため、一から作り直し、全局面の完全解析まで発展させました。
+ソースコードを紛失していたため、一から作り直しました。
 今後、自己対戦で強くなる強化学習AIを加え、同じ物差しで比べる予定です。
-
-*A Dobutsu Shogi AI project in C++20, Python and WebAssembly: a full retrograde analysis of all 246,803,167 reachable positions,
-and search agents measured against that perfect solution. Playable in the browser.*
 
 ### ▶ [ブラウザで遊ぶ（GitHub Pages）](https://shikinaml.github.io/dobutsu-shogi-ai/)
 
@@ -35,13 +32,13 @@ and search agents measured against that perfect solution. Playable in the browse
 
 ## ✨ ハイライト
 
-- **全局面の完全解析**：到達できる全246,803,167局面を、ノートPC1台で約23分で解析。
-  初期局面は「後手必勝・78手」と、先行研究 [1] の結果を再現（[詳しく](docs/solver.md)）
-- **正解を物差しにしたAIの比較**：2,000局面で、各AIが完全解析の最善手を選んだ割合を計測（[詳しく](docs/ai.md#比較どれだけ正解の手を選べるか)）
-- **探索の工夫の効果を計測**：αβ枝刈り・手の並べ替え・置換表で、深さ7の探索の読む局面数が約1/1,400に（[詳しく](docs/ai.md#探索の工夫で読む局面はどれだけ減るか)）
-- **解析表を何も失わずに1/17へ圧縮**：2.35GBの表に最善手まで入れて137MBに。GitHub Pages に置き、サーバーなしで完全解析AIと対局・解析できる（[詳しく](docs/compression.md)）
-- **1つのC++コアを Python とブラウザで共用**：pybind11 と WebAssembly で同じコードを使い、画面も1つを2通りに使う（[詳しく](docs/architecture.md)）
-- **対局後の振り返り**：完全解析で、対局のどこで勝ち負けが入れ替わったかをグラフと棋譜の印で示す（[詳しく](docs/gui.md#形勢の推移)）
+- **[全局面の完全解析](docs/solver.md)**：到達できる全246,803,167局面を後退解析で解き、
+  初期局面は「後手必勝・78手」と、先行研究 [1] の結果を再現
+- **[正解を物差しにしたAIの比較](docs/ai.md#比較どれだけ正解の手を選べるか)**：2,000局面で、各AIが完全解析の最善手を選んだ割合を計測
+- **[探索の工夫の効果を計測](docs/ai.md#探索の工夫で読む局面はどれだけ減るか)**：αβ枝刈り・手の並べ替え・置換表で、深さ7の探索の読む局面数が約1/1,400に
+- **[解析表を何も失わずに1/17へ圧縮](docs/compression.md)**：2.35GBの表に最善手まで入れて137MBに。GitHub Pages に置き、サーバーなしで完全解析AIと対局・解析できる
+- **[1つのC++コアを Python とブラウザで共用](docs/architecture.md)**：pybind11 と WebAssembly で同じコードを使い、画面も1つを2通りに使う
+- **[対局後の振り返り](docs/gui.md#形勢の推移)**：完全解析で、対局のどこで勝ち負けが入れ替わったかをグラフと棋譜の印で示す
 
 ---
 
@@ -55,7 +52,7 @@ and search agents measured against that perfect solution. Playable in the browse
 | 手番側の勝ち／負け／どちらも勝ちに持ち込めない | 196,773,087 ／ 47,347,380 ／ 2,682,700 |
 | 初期局面 | **後手必勝・78手** |
 | 決着までの最長手数 | 173手 |
-| 計算時間（ノートPC・1スレッド） | 列挙 363.6秒 ＋ 後退解析 992.8秒 |
+| 計算時間（1スレッド） | 列挙 363.6秒 ＋ 後退解析 992.8秒 |
 
 ### 各AIは、どれだけ正解の手を選べるか
 

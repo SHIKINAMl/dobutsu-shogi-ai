@@ -19,11 +19,12 @@ interface Props {
   interactive: boolean;
   onSquareClick: (square: string) => void;
   onHandClick: (side: Side, piece: HandLetter) => void;
+  cell?: number; // 1マスの大きさ（px）
 }
 
-const CELL = 96;
+const DEFAULT_CELL = 96;
 
-export function PieceView({ piece, owner, showDirections, size = CELL - 12 }: {
+export function PieceView({ piece, owner, showDirections, size = DEFAULT_CELL - 12 }: {
   piece: PieceLetter; owner: Side; showDirections: boolean; size?: number;
 }) {
   const info = PIECE_INFO[piece];
@@ -37,9 +38,9 @@ export function PieceView({ piece, owner, showDirections, size = CELL - 12 }: {
   );
 }
 
-function Hand({ side, position, selection, interactive, onHandClick, showDirections }: {
+function Hand({ side, position, selection, interactive, onHandClick, showDirections, size }: {
   side: Side; position: PositionJson; selection: Selection; interactive: boolean;
-  onHandClick: Props["onHandClick"]; showDirections: boolean;
+  onHandClick: Props["onHandClick"]; showDirections: boolean; size: number;
 }) {
   const hand = position.hands[side];
   const pieces = (["E", "G", "C"] as HandLetter[]).filter((p) => hand[p] > 0);
@@ -54,7 +55,7 @@ function Hand({ side, position, selection, interactive, onHandClick, showDirecti
           return (
             <button key={p} className={`hand-piece ${selected ? "selected" : ""}`}
               disabled={!interactive || !active} onClick={() => onHandClick(side, p)}>
-              <PieceView piece={p} owner={side} showDirections={showDirections} size={56} />
+              <PieceView piece={p} owner={side} showDirections={showDirections} size={size} />
               {hand[p] > 1 && <span className="count">×{hand[p]}</span>}
             </button>
           );
@@ -66,6 +67,8 @@ function Hand({ side, position, selection, interactive, onHandClick, showDirecti
 
 export function Board(props: Props) {
   const { position, flipped, selection, targets, lastMove, highlight, showDirections, interactive } = props;
+  const CELL = props.cell ?? DEFAULT_CELL;
+  const handSize = Math.round(CELL * 0.58);
   const rows = flipped ? [3, 2, 1, 0] : [0, 1, 2, 3];
   const cols = flipped ? [2, 1, 0] : [0, 1, 2];
   const last = lastMove ? moveTarget(lastMove) : null;
@@ -93,11 +96,11 @@ export function Board(props: Props) {
 
   return (
     <div className="board-wrap">
-      <Hand side={flipped ? "sente" : "gote"} {...{ position, selection, interactive, showDirections }} onHandClick={props.onHandClick} />
+      <Hand side={flipped ? "sente" : "gote"} {...{ position, selection, interactive, showDirections }} size={handSize} onHandClick={props.onHandClick} />
       <div className="board-with-coords">
-        <div className="coords-top">{cols.map((c) => <span key={c}>{"ABC"[c]}</span>)}</div>
+        <div className="coords-top">{cols.map((c) => <span key={c} style={{ width: CELL }}>{"ABC"[c]}</span>)}</div>
         <div className="board-row">
-          <div className="board" style={{ width: CELL * 3, height: CELL * 4 }}>
+          <div className="board" style={{ width: CELL * 3 + 6, height: CELL * 4 + 6, gridTemplateColumns: `repeat(3, ${CELL}px)`, gridTemplateRows: `repeat(4, ${CELL}px)` }}>
             {rows.map((r) => cols.map((c) => {
               const sq = squareName(r, c);
               const cell = position.board[r][c];
@@ -108,8 +111,8 @@ export function Board(props: Props) {
               return (
                 <div key={sq} className={`square ${zone} ${isSel ? "selected" : ""} ${isLast ? "last" : ""} ${interactive ? "clickable" : ""}`}
                   onClick={() => interactive && props.onSquareClick(sq)}>
-                  {cell && <PieceView piece={cell.piece} owner={cell.owner} showDirections={showDirections} />}
-                  {isTarget && <span className={cell ? "target capture" : "target"} />}
+                  {cell && <PieceView piece={cell.piece} owner={cell.owner} showDirections={showDirections} size={CELL - 12} />}
+                  {isTarget && <span className={cell ? "target capture" : "target"} style={cell ? { width: CELL - 12, height: CELL - 12 } : undefined} />}
                 </div>
               );
             }))}
@@ -122,10 +125,10 @@ export function Board(props: Props) {
               {arrow}
             </svg>
           </div>
-          <div className="coords-side">{rows.map((r) => <span key={r}>{r + 1}</span>)}</div>
+          <div className="coords-side">{rows.map((r) => <span key={r} style={{ height: CELL }}>{r + 1}</span>)}</div>
         </div>
       </div>
-      <Hand side={flipped ? "gote" : "sente"} {...{ position, selection, interactive, showDirections }} onHandClick={props.onHandClick} />
+      <Hand side={flipped ? "gote" : "sente"} {...{ position, selection, interactive, showDirections }} size={handSize} onHandClick={props.onHandClick} />
     </div>
   );
 }

@@ -1,43 +1,56 @@
-import { useEffect, useRef } from "react";
-import type { GameState } from "../types";
-import { scoreText } from "../shogi";
+import { useEffect, useMemo, useRef } from "react";
+import type { GameState, Review } from "../types";
+import { moveLabel, parseSfen } from "../shogi";
 
 interface Props {
   game: GameState;
+  review: Review | null;
   viewPly: number;
   onSelect: (ply: number) => void;
 }
 
-/** 棋譜。クリックするとその局面を表示する（対局そのものは戻さない） */
-export function MoveList({ game, viewPly, onSelect }: Props) {
+/** 棋譜。駒の絵と「ひよこ B3→B2」の形で並べる。クリックするとその局面を表示する（対局そのものは戻さない） */
+export function MoveList({ game, review, viewPly, onSelect }: Props) {
   const ref = useRef<HTMLOListElement>(null);
   useEffect(() => {
     ref.current?.querySelector(".current")?.scrollIntoView({ block: "nearest" });
   }, [viewPly, game.ply]);
 
+  const labels = useMemo(
+    () => game.moves.map((m, i) => moveLabel(m, parseSfen(game.positions[i]))),
+    [game.moves, game.positions],
+  );
+  const mistakes = new Map((review?.mistakes ?? []).map((m) => [m.ply, m]));
+
   return (
     <div className="panel">
-      <h3>棋譜</h3>
+      <div className="row space">
+        <h3>棋譜</h3>
+        <span className="muted small">クリックでその局面へ</span>
+      </div>
       <ol className="move-list" ref={ref}>
         <li className={viewPly === 0 ? "current" : ""} onClick={() => onSelect(0)}>
-          <span className="ply">0</span> 開始局面
+          <span className="ply" />開始局面
         </li>
-        {game.moves.map((m, i) => {
-          const info = game.ai_info[i];
-          const side = i % 2 === 0 ? "▲" : "△";
+        {game.moves.map((_, i) => {
+          const sente = game.positions[i].split(" ")[1] === "b";
+          const mk = mistakes.get(i + 1);
           return (
-            <li key={i} className={viewPly === i + 1 ? "current" : ""} onClick={() => onSelect(i + 1)}>
-              <span className="ply">{i + 1}</span> {side}{m}
-              {info && <span className="muted small"> {scoreText(info.score)}{info.depth ? ` / 深さ${info.depth}` : ""}</span>}
+            <li key={i} className={viewPly === i + 1 ? "current" : ""} onClick={() => onSelect(i + 1)} title={mk?.text}>
+              <span className="ply">{i + 1}</span>
+              <span className={`mover ${sente ? "sente" : "gote"}`}>{sente ? "▲" : "△"}</span>
+              <span className="move-emoji">{labels[i].emoji}</span>
+              {labels[i].text}
+              {mk && <span className="badge red">{mk.kind === "lost" ? "敗着" : "勝ちを逃す"}</span>}
             </li>
           );
         })}
       </ol>
-      <div className="row">
-        <button onClick={() => onSelect(0)} disabled={viewPly === 0}>⏮</button>
-        <button onClick={() => onSelect(Math.max(0, viewPly - 1))} disabled={viewPly === 0}>◀</button>
-        <button onClick={() => onSelect(Math.min(game.ply, viewPly + 1))} disabled={viewPly === game.ply}>▶</button>
-        <button onClick={() => onSelect(game.ply)} disabled={viewPly === game.ply}>⏭</button>
+      <div className="row nav">
+        <button onClick={() => onSelect(0)} disabled={viewPly === 0} title="最初">⏮</button>
+        <button onClick={() => onSelect(Math.max(0, viewPly - 1))} disabled={viewPly === 0} title="1手戻る">◀</button>
+        <button onClick={() => onSelect(Math.min(game.ply, viewPly + 1))} disabled={viewPly === game.ply} title="1手進む">▶</button>
+        <button onClick={() => onSelect(game.ply)} disabled={viewPly === game.ply} title="最新">⏭</button>
       </div>
     </div>
   );

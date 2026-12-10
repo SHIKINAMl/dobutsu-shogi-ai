@@ -1,12 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, backendInfo, subscribe } from "@backend";
-import type { AgentSpec, Analysis, GameState, HandLetter, PlayerSpec, Review, ServerStatus, Side } from "./types";
+import type { AgentSpec, Analysis, GameState, HandLetter, PlayerSpec, PlayerState, Review, ServerStatus, Side } from "./types";
 import { SIDE_NAME, parseSfen, resultText, scoreText } from "./shogi";
 import { Board, type Highlight, type Selection } from "./components/Board";
 import { PlayerSetup } from "./components/PlayerSetup";
 import { AnalysisPanel } from "./components/AnalysisPanel";
 import { MoveList } from "./components/MoveList";
 import { ReviewChart } from "./components/ReviewChart";
+
+/** 盤の1マスの大きさ。画面が狭いときは小さくする */
+function useCellSize(): number {
+  const calc = () => Math.max(56, Math.min(96, Math.floor((window.innerWidth - 56) / 3.4)));
+  const [cell, setCell] = useState(calc);
+  useEffect(() => {
+    const f = () => setCell(calc());
+    window.addEventListener("resize", f);
+    return () => window.removeEventListener("resize", f);
+  }, []);
+  return cell;
+}
+
+/** 対局者の表示名（例: 「人」「AlphaBeta（深さ6）」「指導用AI（70%）」） */
+function playerLabel(p: PlayerState, agents: AgentSpec[]): string {
+  if (p.type === "human") return "人";
+  const label = agents.find((a) => a.kind === p.kind)?.label ?? p.name;
+  const prm = p.params ?? {};
+  if (p.kind === "alphabeta" && Number(prm.time_limit) > 0) return `${label}（${prm.time_limit}秒）`;
+  if ((p.kind === "alphabeta" || p.kind === "minimax") && prm.depth) return `${label}（深さ${prm.depth}）`;
+  if (p.kind === "teacher" && prm.accuracy !== undefined) return `${label}（${Math.round(Number(prm.accuracy) * 100)}%）`;
+  return label;
+}
 
 const DEFAULT_SETUP: Record<Side, PlayerSpec> = {
   sente: { type: "human" },
@@ -32,6 +55,7 @@ export default function App() {
   const [hint, setHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const followLatest = useRef(true);
+  const cell = useCellSize();
 
   // ---------- サーバーの情報 ----------
   const refreshAgents = useCallback(() => {
@@ -164,13 +188,15 @@ export default function App() {
     <div className="app">
       <header>
         <h1>🦁 動物将棋 AI Lab</h1>
-        <span className="muted small">
-          {backendInfo.mode === "browser"
-            ? (backendInfo.perfectOnline
-              ? "ブラウザ版：C++のエンジンを WebAssembly で動かしています。完全解析の表（2.5億局面を137MBに圧縮）から、必要な部分だけを読み込みます"
-              : "ブラウザ版：C++のエンジンを WebAssembly で動かしています（完全解析のAIはローカル版のみ）")
-            : `完全解析: ${{ ready: "読み込み済み", loading: "読み込み中…", missing: "表がありません（uv run dobutsu-solve）", error: "読み込み失敗" }[status?.perfect ?? "missing"]}`}
-        </span>
+        {backendInfo.mode === "browser" && !backendInfo.perfectOnline && (
+          <span className="muted small">完全解析のAIと解析は、ローカル版で使えます</span>
+        )}
+        {backendInfo.mode === "server" && status && status.perfect !== "ready" && (
+          <span className="notice small">
+            {{ loading: "完全解析の表を読み込み中…", missing: "完全解析の表がありません（uv run dobutsu-solve で作れます）", error: "完全解析の表を読み込めませんでした" }[status.perfect]}
+          </span>
+        )}
+        <a className="header-link small" href="https://github.com/SHIKINAMl/dobutsu-shogi-ai" target="_blank" rel="noreferrer">GitHub</a>
       </header>
 
       <main>
@@ -195,7 +221,7 @@ export default function App() {
               )}
             </div>
           </div>
-          {game && <MoveList game={game} viewPly={viewPly} onSelect={selectPly} />}
+          {game && <MoveList game={game} review={review} viewPly={viewPly} onSelect={selectPly} />}
         </section>
 
         <section className="center">
@@ -206,9 +232,11 @@ export default function App() {
                   <span className="result">{resultText(game.result, game.end_reason)}</span>
                 ) : (
                   <span>
-                    <b>{SIDE_NAME[game.position.side_to_move]}</b>（{game.players[game.position.side_to_move].name}）の手番
-                    {game.thinking && <span className="thinking"> 考え中…</span>}
-                    {game.paused && <span className="muted"> 一時停止中</span>}
+                    <b>{game.position.side_to_move === "sente" ? "▲" : "△"}{SIDE_NAME[game.position.side_to_move]}の番</b>
+                    <span className="muted">・{playerLabel(game.players[game.position.side_to_move], agents)}</span>
+                    {humanToMove && atLatest && !game.thinking && <span className="muted">　駒をクリックして指してください</span>}
+                    {game.thinking && <span className="thinking">　考え中…</span>}
+                    {game.paused && <span className="muted">　一時停止中</span>}
                   </span>
                 )}
                 {!atLatest && <span className="badge gray">{viewPly}手目を表示中</span>}
@@ -216,7 +244,7 @@ export default function App() {
               </div>
               <Board position={position} flipped={flipped} selection={selection} targets={targets}
                 lastMove={lastMove} highlight={highlight} showDirections={showDirections}
-                interactive={interactive} onSquareClick={onSquareClick} onHandClick={onHandClick} />
+                interactive={interactive} onSquareClick={onSquareClick} onHandClick={onHandClick} cell={cell} />
               <div className="row controls">
                 <button onClick={() => run(() => api.undo(game.id))} disabled={game.ply === 0}>待った</button>
                 {bothAi && game.result === "ongoing" && (
@@ -225,26 +253,26 @@ export default function App() {
                 <button onClick={() => setHint(!hint)} disabled={!showAnalysis}>{hint ? "ヒントを消す" : "ヒント"}</button>
                 <button onClick={() => setFlipped(!flipped)}>盤を反転</button>
                 <label className="row small"><input type="checkbox" checked={showDirections} onChange={(e) => setShowDirections(e.target.checked)} />動ける方向</label>
-                <label className="row small"><input type="checkbox" checked={showAnalysis} onChange={(e) => setShowAnalysis(e.target.checked)} />解析</label>
+                <label className="row small"><input type="checkbox" checked={showAnalysis} onChange={(e) => setShowAnalysis(e.target.checked)} />解析を表示</label>
               </div>
-              {lastInfo && (
-                <p className="muted small">
-                  {viewPly}手目（AI）: 評価値 {scoreText(lastInfo.score)}
-                  {lastInfo.depth ? ` / 深さ ${lastInfo.depth}` : ""}
-                  {lastInfo.nodes ? ` / ${lastInfo.nodes.toLocaleString()} 局面` : ""}
-                  {lastInfo.seconds != null ? ` / ${lastInfo.seconds.toFixed(2)} 秒` : ""}
-                  {lastInfo.pv.length > 1 ? ` / 読み筋 ${lastInfo.pv.join(" ")}` : ""}
+              {selection && targets.length > 0 && <p className="muted small">緑の印のマスをクリックすると、そこに{selection.kind === "hand" ? "打ち" : "動かし"}ます。</p>}
+              {lastInfo && lastInfo.nodes ? (
+                <p className="muted small ai-info">
+                  {viewPly}手目のAIの読み：{lastInfo.depth ? `深さ${lastInfo.depth}・` : ""}{lastInfo.nodes.toLocaleString()}局面
+                  {lastInfo.seconds != null ? `・${lastInfo.seconds.toFixed(2)}秒` : ""}（評価値 {scoreText(lastInfo.score)}）
                 </p>
-              )}
-              {selection && targets.length > 0 && <p className="muted small">緑の点のマスをクリックすると、そこに{selection.kind === "hand" ? "打ち" : "動かし"}ます。</p>}
+              ) : null}
               {game.error && <p className="error">{game.error}</p>}
             </>
           ) : (
             <div className="welcome">
               <h2>動物将棋のAIと対局・解析できます</h2>
-              <p>左で先手・後手を「人」か「AI」に決めて、「新しい対局」を押してください。</p>
+              <p>「対局の設定」で先手・後手を「人」か「AI」に決めて、「新しい対局」を押してください。
+                AI同士の対局を観戦したり、1手ごとに「この手で勝てるか」を確かめたりできます。</p>
+              <h3>ルール</h3>
               <ul>
                 <li>ライオンを取るか、ライオンが相手の陣地（いちばん奥の段）に入って次の手番まで取られなければ勝ち。</li>
+                <li>駒は、駒の縁にある点の方向へ1マス動けます。</li>
                 <li>取った駒は自分の持ち駒になり、空いたマスに打てます。</li>
                 <li>ひよこは相手の陣地に入ると、にわとりになります。</li>
                 <li>同じ局面を3回目に作った側が負け（千日手）。</li>
@@ -252,19 +280,16 @@ export default function App() {
             </div>
           )}
           {error && <p className="error">{error}</p>}
-          {game && <ReviewChart review={review} viewPly={viewPly} onSelect={selectPly} />}
         </section>
 
         <section className="right">
           {game && position && showAnalysis && (
-            <AnalysisPanel analysis={analysis} loading={analysisLoading} position={position} depth={depth}
+            <AnalysisPanel analysis={analysis?.ply === viewPly ? analysis : null} loading={analysisLoading} position={position} depth={depth}
               onDepth={(d) => setDepth(Math.max(1, Math.min(12, d || 1)))} onHover={setHover} />
           )}
+          {game && showAnalysis && <ReviewChart review={review} viewPly={viewPly} onSelect={selectPly} />}
         </section>
       </main>
-      <footer className="muted small">
-        マス: 左から A・B・C、上から 1〜4（先手は下側）。指し手は「B3B2」（移動）や「C*B2」（ひよこを打つ）と書きます。
-      </footer>
     </div>
   );
 }

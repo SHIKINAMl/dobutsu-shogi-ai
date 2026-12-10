@@ -1,5 +1,6 @@
+import { useState } from "react";
 import type { Analysis, PerfectJson, PositionJson } from "../types";
-import { SIDE_NAME, describeMove, scoreText } from "../shogi";
+import { SIDE_NAME, moveLabel, scoreText } from "../shogi";
 
 interface Props {
   analysis: Analysis | null;
@@ -10,51 +11,85 @@ interface Props {
   onHover: (move: string | null) => void;
 }
 
-function OutcomeBadge({ v }: { v: PerfectJson | null }) {
-  if (!v) return <span className="badge gray">-</span>;
-  const cls = { win: "green", loss: "red", unknown: "gray", not_in_table: "gray" }[v.outcome];
-  const label = { win: `勝ち ${v.distance}手`, loss: `負け ${v.distance}手`, unknown: "引き分け圏", not_in_table: "表にない" }[v.outcome];
-  return <span className={`badge ${cls}`}>{label}</span>;
+/** 手を指したあとの結果（指した側から見て）の短い表示 */
+function Outcome({ v }: { v: PerfectJson | null }) {
+  if (!v || v.outcome === "not_in_table") return <span className="badge gray">—</span>;
+  if (v.outcome === "unknown") return <span className="badge gray">決着しない</span>;
+  return v.outcome === "win"
+    ? <span className="badge green">勝ち・{v.distance}手</span>
+    : <span className="badge red">負け・{v.distance}手</span>;
 }
 
-/** 今の局面の解析: 完全解析（勝ち負けと手数）と AlphaBeta の評価値を、合法手ごとに並べる */
+/** 今の局面の結論（手番側から見て） */
+function Verdict({ v, side }: { v: PerfectJson; side: string }) {
+  if (v.outcome === "win") return <p className="verdict win"><b>{side}の勝ち</b>　最善を尽くせば {v.distance}手で勝てます</p>;
+  if (v.outcome === "loss") return <p className="verdict loss"><b>{side}の負け</b>　相手が最善を尽くすと {v.distance}手で負けます</p>;
+  if (v.outcome === "unknown") return <p className="verdict even"><b>互角</b>　どちらも勝ちに持ち込めない局面です</p>;
+  return null;
+}
+
+/** 今の局面の解析: 完全解析の結論と、合法手それぞれを指したときの結果 */
 export function AnalysisPanel({ analysis, loading, position, depth, onDepth, onHover }: Props) {
-  const me = SIDE_NAME[position.side_to_move];
+  const [showScores, setShowScores] = useState(false);
+  const side = SIDE_NAME[position.side_to_move];
+  const perfect = !!analysis?.perfect_available;
+  const scores = showScores || (analysis && !perfect);
+
   return (
     <div className="panel">
-      <div className="row space">
-        <h3>局面の解析</h3>
-        <label className="row small">
-          探索の深さ
-          <input type="number" min={1} max={12} value={depth} onChange={(e) => onDepth(Number(e.target.value))} />
-        </label>
-      </div>
+      <h3>局面の解析</h3>
       {position.status !== "ongoing" ? <p className="muted">対局は終わっています。</p> : (
         <>
-          {analysis?.position && (
-            <p className="verdict">
-              {me}から見て <b>{analysis.position.text}</b>
-            </p>
+          {analysis?.position && <Verdict v={analysis.position} side={side} />}
+          {analysis && !perfect && (
+            <p className="muted small">完全解析の表がないので、探索AI（AlphaBeta）の評価値だけを表示しています。</p>
           )}
-          {analysis && !analysis.perfect_available && (
-            <p className="muted small">完全解析の表がないので、AlphaBeta の評価値だけを表示しています。</p>
-          )}
+          <p className="muted small guide">
+            {perfect ? `${side}の各手を指したあとの結果です（互いに最善を尽くした場合の勝ち負けと、決着までの手数）。`
+              : `${side}の各手の評価値です（プラスほど${side}が有利）。`}
+            行にマウスを乗せると盤に矢印が出ます。
+          </p>
           <table className="moves-table">
             <thead>
-              <tr><th>手</th><th>完全解析</th><th title="AlphaBeta の評価値（手番側から見て）">評価値</th></tr>
+              <tr>
+                <th>手</th>
+                {perfect && <th>結果</th>}
+                {scores && <th className="num" title={`探索AI（AlphaBeta）の評価値。${side}から見て`}>評価値</th>}
+              </tr>
             </thead>
             <tbody className={loading ? "loading" : ""}>
-              {analysis?.moves.map((m) => (
-                <tr key={m.move} className={m.best ? "best" : ""}
-                  onMouseEnter={() => onHover(m.move)} onMouseLeave={() => onHover(null)}>
-                  <td>{m.best && "★ "}{describeMove(m.move, position)}{m.repetition_loss && <span className="badge red">千日手</span>}</td>
-                  <td><OutcomeBadge v={m.perfect} /></td>
-                  <td className="num">{scoreText(m.search_score)}</td>
-                </tr>
-              ))}
+              {analysis?.moves.map((m) => {
+                const label = moveLabel(m.move, position);
+                return (
+                  <tr key={m.move} className={m.best ? "best" : ""}
+                    onMouseEnter={() => onHover(m.move)} onMouseLeave={() => onHover(null)}>
+                    <td>
+                      <span className="move-emoji">{label.emoji}</span>{label.text}
+                      {m.best && <span className="badge best">最善</span>}
+                      {m.repetition_loss && <span className="badge red">千日手で負け</span>}
+                    </td>
+                    {perfect && <td><Outcome v={m.perfect} /></td>}
+                    {scores && <td className="num">{scoreText(m.search_score)}</td>}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          <p className="muted small">行にマウスを乗せると、盤に矢印で表示します。★は最善手。</p>
+          {perfect && (
+            <div className="row small analysis-options">
+              <label className="row"><input type="checkbox" checked={showScores} onChange={(e) => setShowScores(e.target.checked)} />探索AIの評価値も表示</label>
+              {showScores && (
+                <label className="row">深さ
+                  <input type="number" min={1} max={12} value={depth} onChange={(e) => onDepth(Number(e.target.value))} />
+                </label>
+              )}
+            </div>
+          )}
+          {!perfect && analysis && (
+            <label className="row small analysis-options">探索の深さ
+              <input type="number" min={1} max={12} value={depth} onChange={(e) => onDepth(Number(e.target.value))} />
+            </label>
+          )}
         </>
       )}
     </div>

@@ -16,7 +16,7 @@ export const PERFECT_DATA_URL: string = (() => {
 })();
 
 const FORMAT = "dobutsu-perfect-compact-1";
-const WIN_IN_1 = 0x8000 | 1;
+export const WIN_IN_1 = 0x8000 | 1;
 
 interface Meta {
   format: string;
@@ -201,4 +201,38 @@ export async function selectPerfectDirect(ctx: DirectContext, accuracy = 1): Pro
   const values = children.map((c, i) => moveValue(c, raw[i])).sort((a, b) => cmp(a.rank, b.rank));
   const best = values.filter((v) => cmp(v.rank, values[0].rank) === 0);
   return { move: pick(best).move, info: info(scoreOf(entry.value)) };
+}
+
+// ---------- 解析・形勢グラフ用 ----------
+
+export type PerfectOutcome = "win" | "loss" | "unknown" | "not_in_table";
+
+/** 表の値を、手番側から見た結果に直す（null は表にない） */
+export function decodeValue(value: number | null): { outcome: PerfectOutcome; distance: number } {
+  if (value === null) return { outcome: "not_in_table", distance: 0 };
+  if (value === 0) return { outcome: "unknown", distance: 0 };
+  return { outcome: value & 0x8000 ? "win" : "loss", distance: value & 0x7fff };
+}
+
+/** 結果を日本語で（Python の perfect.describe と同じ） */
+export function describeOutcome(outcome: PerfectOutcome, distance: number): string {
+  if (outcome === "win") return `勝ち（${distance}手で決着）`;
+  if (outcome === "loss") return `負け（${distance}手で決着）`;
+  if (outcome === "unknown") return "どちらも勝ちに持ち込めない";
+  return "表にない局面";
+}
+
+/** 局面の値（手番側から見て）。winNow なら表を引かずに勝ち1手 */
+export async function positionValue(key: string, winNow: boolean): Promise<number | null> {
+  if (winNow) return WIN_IN_1;
+  return (await lookupDirect(key))?.value ?? null;
+}
+
+/** 合法手それぞれの子局面の値（相手から見て）。決着する手は null（moveValue が terminal で判断する） */
+export async function childValues(children: ChildInfo[]): Promise<(number | null)[]> {
+  return Promise.all(children.map(async (c) => {
+    if (c.terminal) return null;
+    if (c.opp_wins_now) return WIN_IN_1;
+    return (await lookupDirect(c.key))?.value ?? null;
+  }));
 }

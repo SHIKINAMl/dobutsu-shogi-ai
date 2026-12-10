@@ -3,20 +3,20 @@
 // Web Worker で動かす。AI の思考用と、状態計算・解析用に Worker を2つ使う（解析で AI が止まらないように）。
 
 import type {
-  AgentSpec, AiInfo, Analysis, GameState, MoveAnalysis, PlayerSpec, Review, ServerStatus, Side,
+  AgentSpec, AiInfo, Analysis, GameState, Mistake, MoveAnalysis, PlayerSpec, Review, ReviewPoint, ServerStatus, Side,
 } from "../types";
 
-import { PERFECT_API, selectPerfectMove, type ChildInfo } from "./perfectOnline";
-import { PERFECT_DATA_URL, selectPerfectDirect } from "./perfectDirect";
+import { PERFECT_API, cmp, moveValue, selectPerfectMove, type ChildInfo } from "./perfectOnline";
+import { PERFECT_DATA_URL, childValues, decodeValue, describeOutcome, positionValue, selectPerfectDirect } from "./perfectDirect";
 
-// 完全解析の表の引き方: Hugging Face などから直接読む（優先）か、GAS に問い合わせるか
+// 完全解析の表の引き方: サイトに置いた圧縮版を直接読む（優先）か、GAS に問い合わせるか
 const PERFECT_MODE: "direct" | "gas" | null = PERFECT_DATA_URL ? "direct" : PERFECT_API ? "gas" : null;
 
 export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean } = { mode: "browser", perfectOnline: PERFECT_MODE !== null };
 
 // ---------- Worker の呼び出し ----------
 
-type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key";
+type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys";
 
 class EngineWorker {
   private worker = new Worker(new URL("../engine.worker.ts", import.meta.url), { type: "module" });
@@ -48,30 +48,30 @@ const engine = () => (workers ??= { ai: new EngineWorker(), aux: new EngineWorke
 // ---------- AI の一覧（完全解析を使うAIはローカル版のみ）----------
 
 const AGENTS: AgentSpec[] = [
-  { kind: "random", label: "ランダム", description: "合法手からランダムに選ぶ。いちばん弱い。", params: [], needs_perfect_table: false, available: true },
-  { kind: "greedy", label: "1手読み", description: "1手先だけを評価関数で比べる。", params: [], needs_perfect_table: false, available: true },
+  { kind: "random", label: "ランダム", description: "指せる手からでたらめに選ぶ。いちばん弱い。", params: [], needs_perfect_table: false, available: true },
+  { kind: "greedy", label: "1手読み", description: "1手先だけを見て、駒の損得などで手を選ぶ。", params: [], needs_perfect_table: false, available: true },
   {
-    kind: "minimax", label: "Minimax", description: "決めた深さまで、すべての手を読む（枝刈りなし）。",
+    kind: "minimax", label: "Minimax", description: "決めた手数先まで、すべての手を読む。",
     params: [{ name: "depth", label: "読む深さ", type: "int", default: 3, min: 1, max: 5, step: 1 }],
     needs_perfect_table: false, available: true,
   },
   {
-    kind: "alphabeta", label: "AlphaBeta", description: "αβ探索。置換表・手の並べ替え・静止探索つき。",
+    kind: "alphabeta", label: "AlphaBeta", description: "むだな読みを省いて深く読む。探索AIでいちばん強い。",
     params: [
       { name: "depth", label: "読む深さ", type: "int", default: 6, min: 1, max: 16, step: 1 },
-      { name: "time_limit", label: "1手の時間（秒、0で無制限）", type: "float", default: 0, min: 0, max: 5, step: 0.1 },
+      { name: "time_limit", label: "1手の時間（秒）", type: "float", default: 0, min: 0, max: 5, step: 0.1 },
     ],
     needs_perfect_table: false, available: true,
   },
   // 完全解析の表をネット上から引く（PERFECT_DATA_URL か PERFECT_API が設定されているときだけ）
   ...(PERFECT_MODE ? [
     {
-      kind: "teacher", label: "指導用AI（完全解析・オンライン）", description: "完全解析をもとに、最善手を指す確率を調整できる。表は必要な部分だけ読み込む。",
+      kind: "teacher", label: "指導用AI", description: "完全解析をもとに手加減して指す。強さを調整できる。",
       params: [{ name: "accuracy", label: "最善手を指す確率", type: "float" as const, default: 0.7, min: 0, max: 1, step: 0.05 }],
       needs_perfect_table: true, available: true,
     },
     {
-      kind: "perfect", label: "Perfect（完全解析・オンライン）", description: "全局面の解析結果を引いて、つねに最善手を指す。表は必要な部分だけ読み込む。",
+      kind: "perfect", label: "Perfect（完全解析）", description: "全局面の解析結果から、つねに最善手を指す。最強。",
       params: [], needs_perfect_table: true, available: true,
     },
   ] : []),
@@ -296,14 +296,67 @@ export const api = {
     const p = Math.max(0, Math.min(ply, s.moves.length));
     const rows = await engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>(
       "analyze", s.start, s.moves.slice(0, p).join(" "), Math.max(1, Math.min(depth, 10)));
-    rows.sort((a, b) => b.score - a.score);
-    const moves: MoveAnalysis[] = rows.map((r) => ({
-      move: r.move, search_score: r.score, repetition_loss: r.repetition_loss, perfect: null, best: r.score === rows[0].score,
+    if (PERFECT_MODE !== "direct") {
+      rows.sort((a, b) => b.score - a.score);
+      const moves: MoveAnalysis[] = rows.map((r) => ({
+        move: r.move, search_score: r.score, repetition_loss: r.repetition_loss, perfect: null, best: r.score === rows[0].score,
+      }));
+      return { ply: p, perfect_available: false, position: null, moves };
+    }
+    // 完全解析の表を引く: 合法手それぞれの子局面と、今の局面
+    const c = await engine().aux.call<{ key: string; moves: ChildInfo[] }>("children", s.start, s.moves.slice(0, p).join(" "));
+    const score = new Map(rows.map((r) => [r.move, r.score]));
+    const [raw, here] = await Promise.all([
+      childValues(c.moves),
+      c.moves.length ? positionValue(c.key, c.moves.some((m) => m.terminal === "win")) : Promise.resolve(null),
+    ]);
+    const vals = c.moves.map((m, i) => ({ c: m, v: moveValue(m, raw[i]) }));
+    vals.sort((a, b) => cmp(a.v.rank, b.v.rank) || (score.get(b.c.move) ?? 0) - (score.get(a.c.move) ?? 0));
+    const top = vals[0]?.v.rank;
+    const moves: MoveAnalysis[] = vals.map(({ c: m, v }) => ({
+      move: m.move, search_score: score.get(m.move) ?? null, repetition_loss: m.repetition_loss,
+      perfect: { outcome: v.outcome, distance: v.distance, text: describeOutcome(v.outcome, v.distance) },
+      best: !!top && cmp(v.rank, top) === 0,
     }));
-    return { ply: p, perfect_available: false, position: null, moves };
+    const pv = c.moves.length ? decodeValue(here) : null;
+    return {
+      ply: p, perfect_available: true, moves,
+      position: pv && { ...pv, text: describeOutcome(pv.outcome, pv.distance) },
+    };
   },
 
-  review: async (_id: string): Promise<Review> => ({ available: false, points: [], mistakes: [] }),
+  review: async (id: string): Promise<Review> => {
+    if (PERFECT_MODE !== "direct") return { available: false, points: [], mistakes: [] };
+    const s = get(id);
+    const ps = await engine().aux.call<{ key: string; stm: Side; status: string; win_now: boolean }[]>(
+      "position_keys", s.start, s.moves.join(" "));
+    // 各局面の結果（手番側から見て）
+    const local = await Promise.all(ps.map(async (q) => {
+      if (q.status !== "ongoing") return { outcome: "loss" as const, distance: 0 }; // 手番側はもう負けている
+      return decodeValue(await positionValue(q.key, q.win_now));
+    }));
+    const flip = (v: { outcome: string; distance: number }) => ({
+      outcome: (v.outcome === "win" ? "loss" : v.outcome === "loss" ? "win" : v.outcome) as ReviewPoint["outcome"],
+      distance: v.distance,
+    });
+    const points: ReviewPoint[] = local.map((v, i) => ({ ply: i, ...(ps[i].stm === "sente" ? v : flip(v)) }));
+    const mistakes: Mistake[] = [];
+    s.moves.forEach((mv, i) => {
+      const before = local[i];
+      const after = flip(local[i + 1]); // 指した側から見た、指した後の結果
+      let kind: Mistake["kind"] | null = null;
+      let text = "";
+      if (before.outcome === "win" && after.outcome !== "win") {
+        kind = "missed_win";
+        text = after.outcome === "unknown" ? "勝ちを逃した手" : "勝ちから負けになった手";
+      } else if (before.outcome === "unknown" && after.outcome === "loss") {
+        kind = "lost";
+        text = `この手で負けが決まった（${after.distance}手で決着）`;
+      }
+      if (kind) mistakes.push({ ply: i + 1, move: mv, mover: ps[i].stm, kind, text });
+    });
+    return { available: true, points, mistakes };
+  },
 };
 
 export function subscribe(id: string, onState: (s: GameState) => void): () => void {

@@ -32,6 +32,21 @@ export function moveTarget(move: string): [number, number] {
   return parseSquare(move.slice(2, 4));
 }
 
+/** 指し手を、駒の絵と日本語で（例: { emoji: "🐤", text: "ひよこ B3→B2 成" }、{ emoji: "🐤", text: "ひよこ 打 B2" }） */
+export function moveLabel(move: string, before: PositionJson): { emoji: string; text: string } {
+  if (move[1] === "*") {
+    const info = PIECE_INFO[move[0] as HandLetter];
+    return { emoji: info.emoji, text: `${info.name} 打 ${move.slice(2)}` };
+  }
+  const [r, c] = parseSquare(move.slice(0, 2));
+  const cell = before.board[r][c];
+  if (!cell) return { emoji: "", text: `${move.slice(0, 2)}→${move.slice(2, 4)}` };
+  const info = PIECE_INFO[cell.piece];
+  const toRow = Number(move[3]) - 1;
+  const promotes = cell.piece === "C" && toRow === (cell.owner === "sente" ? 0 : 3);
+  return { emoji: info.emoji, text: `${info.name} ${move.slice(0, 2)}→${move.slice(2, 4)}${promotes ? " 成" : ""}` };
+}
+
 /** 指し手を日本語で（例: "B3→B2 ひよこ"、"ひよこを B2 に打つ"） */
 export function describeMove(move: string, before?: PositionJson): string {
   if (move[1] === "*") {

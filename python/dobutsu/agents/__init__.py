@@ -54,16 +54,16 @@ class AgentSpec:
 
 
 AGENT_SPECS: list[AgentSpec] = [
-    AgentSpec("random", "ランダム", "合法手からランダムに選ぶ。いちばん弱い。"),
-    AgentSpec("greedy", "1手読み", "1手先だけを評価関数で比べる。"),
-    AgentSpec("minimax", "Minimax", "決めた深さまで、すべての手を読む（枝刈りなし）。",
+    AgentSpec("random", "ランダム", "指せる手からでたらめに選ぶ。いちばん弱い。"),
+    AgentSpec("greedy", "1手読み", "1手先だけを見て、駒の損得などで手を選ぶ。"),
+    AgentSpec("minimax", "Minimax", "決めた手数先まで、すべての手を読む。",
               [ParamSpec("depth", "読む深さ", "int", 3, 1, 5, 1)]),
-    AgentSpec("alphabeta", "AlphaBeta", "αβ探索。置換表・手の並べ替え・静止探索つき。",
+    AgentSpec("alphabeta", "AlphaBeta", "むだな読みを省いて深く読む。探索AIでいちばん強い。",
               [ParamSpec("depth", "読む深さ", "int", 6, 1, 20, 1),
-               ParamSpec("time_limit", "1手の時間（秒、0で無制限）", "float", 0.0, 0.0, 5.0, 0.1)]),
-    AgentSpec("teacher", "指導用AI", "完全解析をもとに、最善手を指す確率を調整できる。",
+               ParamSpec("time_limit", "1手の時間（秒）", "float", 0.0, 0.0, 5.0, 0.1)]),
+    AgentSpec("teacher", "指導用AI", "完全解析をもとに手加減して指す。強さを調整できる。",
               [ParamSpec("accuracy", "最善手を指す確率", "float", 0.7, 0.0, 1.0, 0.05)], True),
-    AgentSpec("perfect", "Perfect（完全解析）", "全局面の解析結果を引いて、つねに最善手を指す。", [], True),
+    AgentSpec("perfect", "Perfect（完全解析）", "全局面の解析結果から、つねに最善手を指す。最強。", [], True),
 ]
 
 

@@ -259,6 +259,42 @@ std::string ranked_child_key(const std::string& key_hex, int rank) {
   }
 }
 
+/**
+ * 対局の各局面（開始局面から今まで）の正規化キーと、表を引かなくても分かる情報。
+ * [{key, stm: "sente"/"gote", status: "ongoing"/"sente_win"/"gote_win", win_now: 手番側がすぐ勝てるか}]
+ * ブラウザ版の形勢グラフで、各局面の結果を表から引くのに使う。
+ */
+std::string position_keys(const std::string& start, const std::string& moves) {
+  try {
+    const Game g = make_game(start, moves);
+    std::ostringstream o;
+    o << "[";
+    std::vector<Position> ps{g.start_position()};
+    for (Move m : g.moves()) ps.push_back(ps.back().after(m));
+    for (size_t i = 0; i < ps.size(); ++i) {
+      const Position& p = ps[i];
+      bool win_now = false;
+      if (!p.is_terminal()) {
+        for (Move m : p.legal_moves()) {
+          const Position c = p.after(m);
+          if (c.is_terminal() && c.status() == win_for(p.side_to_move())) {
+            win_now = true;
+            break;
+          }
+        }
+      }
+      const char* status = !p.is_terminal() ? "ongoing" : (p.status() == win_for(SENTE) ? "sente_win" : "gote_win");
+      o << (i ? "," : "") << "{\"key\":" << q(hex_key(p.canonical_key()))
+        << ",\"stm\":" << q(p.side_to_move() == SENTE ? "sente" : "gote") << ",\"status\":" << q(status)
+        << ",\"win_now\":" << (win_now ? "true" : "false") << "}";
+    }
+    o << "]";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
 void seed(unsigned s) { rng().seed(s); }
 
 }  // namespace
@@ -269,5 +305,6 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("analyze", &analyze);
   emscripten::function("children", &children);
   emscripten::function("ranked_child_key", &ranked_child_key);
+  emscripten::function("position_keys", &position_keys);
   emscripten::function("seed", &seed);
 }

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="260" viewBox="0 0 620 260" font-family="'Hiragino Sans','Yu Gothic UI','Yu Gothic','Meiryo','Noto Sans JP',sans-serif" font-size="14" fill="#1f2937">
+<rect width="620" height="260" fill="#ffffff"/>
+<text x="20" y="28" font-size="16" text-anchor="start" fill="#1f2937" font-weight="bold">持ち駒の詰め方（駒1種類ぶん）</text>
+<text x="197.0" y="48" font-size="13" text-anchor="middle" fill="#2563eb" font-weight="normal">先手の枚数</text>
+<text x="58" y="157.0" font-size="13" fill="#dc2626" text-anchor="middle" transform="rotate(-90 58 157.0)">後手の枚数</text>
+<text x="139.0" y="66" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">0</text>
+<text x="197.0" y="66" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">1</text>
+<text x="255.0" y="66" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">2</text>
+<text x="98" y="104.0" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">0</text>
+<rect x="110" y="70" width="58" height="58" fill="#bbf7d0" stroke="#16a34a" rx="0"/>
+<text x="139.0" y="106.0" font-size="20" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<rect x="168" y="70" width="58" height="58" fill="#bbf7d0" stroke="#16a34a" rx="0"/>
+<text x="197.0" y="106.0" font-size="20" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">1</text>
+<rect x="226" y="70" width="58" height="58" fill="#bbf7d0" stroke="#16a34a" rx="0"/>
+<text x="255.0" y="106.0" font-size="20" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">2</text>
+<text x="98" y="162.0" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">1</text>
+<rect x="110" y="128" width="58" height="58" fill="#bbf7d0" stroke="#16a34a" rx="0"/>
+<text x="139.0" y="164.0" font-size="20" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">3</text>
+<rect x="168" y="128" width="58" height="58" fill="#bbf7d0" stroke="#16a34a" rx="0"/>
+<text x="197.0" y="164.0" font-size="20" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">4</text>
+<rect x="226" y="128" width="58" height="58" fill="#f3f4f6" stroke="#d1d5db" rx="0"/>
+<text x="255.0" y="162.0" font-size="12" text-anchor="middle" fill="#9ca3af" font-weight="normal">なし</text>
+<text x="98" y="220.0" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">2</text>
+<rect x="110" y="186" width="58" height="58" fill="#bbf7d0" stroke="#16a34a" rx="0"/>
+<text x="139.0" y="222.0" font-size="20" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">5</text>
+<rect x="168" y="186" width="58" height="58" fill="#f3f4f6" stroke="#d1d5db" rx="0"/>
+<text x="197.0" y="220.0" font-size="12" text-anchor="middle" fill="#9ca3af" font-weight="normal">なし</text>
+<rect x="226" y="186" width="58" height="58" fill="#f3f4f6" stroke="#d1d5db" rx="0"/>
+<text x="255.0" y="220.0" font-size="12" text-anchor="middle" fill="#9ca3af" font-weight="normal">なし</text>
+<text x="314" y="80" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">同じ種類の駒は全部で2枚なので、</text>
+<text x="314" y="102" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">先手と後手の枚数の合計は2以下。</text>
+<text x="314" y="124" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">ありうる組は6通りだけなので、</text>
+<text x="314" y="146" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">3ビット（0〜7）に入る。</text>
+<text x="314" y="168" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal"></text>
+<text x="314" y="190" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">先手と後手を2ビットずつ持つと4ビット。</text>
+<text x="314" y="212" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">3種類で3ビット節約できる。</text>
+</svg>

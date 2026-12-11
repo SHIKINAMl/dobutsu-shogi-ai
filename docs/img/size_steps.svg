@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="306" viewBox="0 0 980 306" font-family="'Hiragino Sans','Yu Gothic UI','Yu Gothic','Meiryo','Noto Sans JP',sans-serif" font-size="14" fill="#1f2937">
+<rect width="980" height="306" fill="#ffffff"/>
+<text x="20" y="30" font-size="18" text-anchor="start" fill="#1f2937" font-weight="bold">表の大きさ（MB）：4つの工夫を重ねる</text>
+<text x="318" y="77" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">元：キー8＋結果2＋最善手1バイトを固定長で</text>
+<rect x="330" y="56" width="560.0" height="30" fill="#93c5fd" stroke="none" rx="3"/>
+<text x="898.0" y="77" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">2,710 MB</text>
+<text x="318" y="121" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">① 区画ごとに deflate</text>
+<rect x="330" y="100" width="54.96678966789668" height="30" fill="#93c5fd" stroke="none" rx="3"/>
+<text x="392.9667896678967" y="121" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">266 MB</text>
+<text x="318" y="165" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">② 勝ち1手の局面を外す</text>
+<rect x="330" y="144" width="34.30258302583026" height="30" fill="#93c5fd" stroke="none" rx="3"/>
+<text x="372.30258302583024" y="165" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">166 MB</text>
+<text x="318" y="209" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">③ 最善手を順位で持つ</text>
+<rect x="330" y="188" width="30.789667896678967" height="30" fill="#93c5fd" stroke="none" rx="3"/>
+<text x="368.78966789667896" y="209" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">149 MB</text>
+<text x="318" y="253" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">④ 最初の最善手を選ぶ（実測）</text>
+<rect x="330" y="232" width="28.309963099630995" height="30" fill="#3b82f6" stroke="none" rx="3"/>
+<text x="366.309963099631" y="253" font-size="14" text-anchor="start" fill="#1f2937" font-weight="bold">137 MB</text>
+<text x="20" y="290" font-size="12" text-anchor="start" fill="#6b7280" font-weight="normal">①〜③は区画を抜き出して測った見積もり。④は実際のファイルの大きさ。</text>
+</svg>

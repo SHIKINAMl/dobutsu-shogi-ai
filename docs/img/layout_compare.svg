@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="262" viewBox="0 0 980 262" font-family="'Hiragino Sans','Yu Gothic UI','Yu Gothic','Meiryo','Noto Sans JP',sans-serif" font-size="14" fill="#1f2937">
+<rect width="980" height="262" fill="#ffffff"/>
+<text x="20" y="30" font-size="17" text-anchor="start" fill="#1f2937" font-weight="bold">同じ中身（勝ち1手を外した 1.07億局面）を、並べ方だけ変えて圧縮した大きさ（MB）</text>
+<text x="378" y="77" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">固定長のまま（圧縮なし）</text>
+<rect x="390" y="56" width="470.0" height="30" fill="#fdba74" stroke="none" rx="3"/>
+<text x="868.0" y="77" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">1,172 MB</text>
+<text x="378" y="121" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">固定長のまま deflate</text>
+<rect x="390" y="100" width="135.87930838982336" height="30" fill="#fdba74" stroke="none" rx="3"/>
+<text x="533.8793083898233" y="121" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">339 MB</text>
+<text x="378" y="165" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">キーを差にして deflate</text>
+<rect x="390" y="144" width="83.30597390793767" height="30" fill="#fdba74" stroke="none" rx="3"/>
+<text x="481.30597390793764" y="165" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">208 MB</text>
+<text x="378" y="209" font-size="13" text-anchor="end" fill="#1f2937" font-weight="normal">差＋バイトの位置ごとに並べて deflate（採用）</text>
+<rect x="390" y="188" width="56.52765081195619" height="30" fill="#f97316" stroke="none" rx="3"/>
+<text x="454.52765081195616" y="209" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">141 MB</text>
+<text x="20" y="246" font-size="12" text-anchor="start" fill="#6b7280" font-weight="normal">区画を約300個抜き出して測り、全体に引き伸ばした見積もり（実際の採用版は 137MB）。</text>
+</svg>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="370" viewBox="0 0 900 370" font-family="'Hiragino Sans','Yu Gothic UI','Yu Gothic','Meiryo','Noto Sans JP',sans-serif" font-size="14" fill="#1f2937">
+<rect width="900" height="370" fill="#ffffff"/>
+<text x="20" y="30" font-size="18" text-anchor="start" fill="#1f2937" font-weight="bold">最善手の順位の出かた と、ハフマン符号の長さ</text>
+<rect x="70" y="70.0" width="74" height="180.0" fill="#818cf8" stroke="none" rx="3"/>
+<text x="107.0" y="62.0" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">73.0%</text>
+<text x="107.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">0</text>
+<text x="107.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">1ビット</text>
+<rect x="158" y="216.94007751167644" width="74" height="33.059922488323565" fill="#818cf8" stroke="none" rx="3"/>
+<text x="195.0" y="208.94007751167644" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">13.4%</text>
+<text x="195.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">1</text>
+<text x="195.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">2ビット</text>
+<rect x="246" y="235.8877074431084" width="74" height="14.112292556891584" fill="#818cf8" stroke="none" rx="3"/>
+<text x="283.0" y="227.8877074431084" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">5.7%</text>
+<text x="283.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">2</text>
+<text x="283.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">3ビット</text>
+<rect x="334" y="242.49289476299313" width="74" height="7.507105237006857" fill="#818cf8" stroke="none" rx="3"/>
+<text x="371.0" y="234.49289476299313" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">3.0%</text>
+<text x="371.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">3</text>
+<text x="371.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">4ビット</text>
+<rect x="422" y="245.65775613634105" width="74" height="4.342243863658949" fill="#818cf8" stroke="none" rx="3"/>
+<text x="459.0" y="237.65775613634105" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">1.8%</text>
+<text x="459.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">4</text>
+<text x="459.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">6ビット</text>
+<rect x="510" y="247.20421345523204" width="74" height="2.795786544767962" fill="#818cf8" stroke="none" rx="3"/>
+<text x="547.0" y="239.20421345523204" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">1.1%</text>
+<text x="547.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">5</text>
+<text x="547.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">6ビット</text>
+<rect x="598" y="248.19059922488324" width="74" height="1.8094007751167644" fill="#818cf8" stroke="none" rx="3"/>
+<text x="635.0" y="240.19059922488324" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">0.7%</text>
+<text x="635.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">6</text>
+<text x="635.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">7ビット</text>
+<rect x="686" y="248.8792606578555" width="74" height="1.1207393421444898" fill="#818cf8" stroke="none" rx="3"/>
+<text x="723.0" y="240.8792606578555" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">0.5%</text>
+<text x="723.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">7</text>
+<text x="723.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">7ビット</text>
+<rect x="774" y="248.08387160886414" width="74" height="1.9161283911358442" fill="#818cf8" stroke="none" rx="3"/>
+<text x="811.0" y="240.08387160886414" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">0.8%</text>
+<text x="811.0" y="270" font-size="14" text-anchor="middle" fill="#1f2937" font-weight="bold">8以上</text>
+<text x="811.0" y="294" font-size="13" text-anchor="middle" fill="#4338ca" font-weight="normal">6ビット</text>
+<text x="20" y="270" font-size="13" text-anchor="start" fill="#6b7280" font-weight="normal">順位</text>
+<text x="20" y="294" font-size="13" text-anchor="start" fill="#4338ca" font-weight="normal">符号</text>
+<text x="20" y="330" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">よく出る 0 には1ビット、まれな値には長い符号を割り当てる。平均 1.59ビット／局面（そのままなら8ビット）</text>
+<text x="20" y="352" font-size="12" text-anchor="start" fill="#6b7280" font-weight="normal">deflate は、こうした符号を区画ごとに作り直して使う（実際の deflate の符号は、繰り返しの複写と組み合わせるので少し違う）。</text>
+</svg>

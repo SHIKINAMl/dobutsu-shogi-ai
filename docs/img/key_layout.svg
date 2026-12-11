@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="600" viewBox="0 0 820 600" font-family="'Hiragino Sans','Yu Gothic UI','Yu Gothic','Meiryo','Noto Sans JP',sans-serif" font-size="14" fill="#1f2937">
+<rect width="820" height="600" fill="#ffffff"/>
+<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6b7280"/></marker></defs>
+<text x="20" y="30" font-size="18" text-anchor="start" fill="#1f2937" font-weight="bold">初期局面の局面キー（58ビット）</text>
+<text x="71.0" y="60" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">A</text>
+<text x="133.0" y="60" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">B</text>
+<text x="195.0" y="60" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">C</text>
+<text x="26" y="106.0" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">1</text>
+<rect x="40" y="70" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="71.0" y="108.0" font-size="22" text-anchor="middle" fill="#dc2626" font-weight="bold">き</text>
+<text x="97" y="85" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">7</text>
+<text x="45" y="126" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<rect x="102" y="70" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="133.0" y="108.0" font-size="22" text-anchor="middle" fill="#dc2626" font-weight="bold">ラ</text>
+<text x="159" y="85" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">9</text>
+<text x="107" y="126" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">1</text>
+<rect x="164" y="70" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="195.0" y="108.0" font-size="22" text-anchor="middle" fill="#dc2626" font-weight="bold">ぞ</text>
+<text x="221" y="85" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">8</text>
+<text x="169" y="126" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">2</text>
+<text x="26" y="168.0" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">2</text>
+<rect x="40" y="132" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="97" y="147" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="45" y="188" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">3</text>
+<rect x="102" y="132" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="133.0" y="170.0" font-size="22" text-anchor="middle" fill="#dc2626" font-weight="bold">ひ</text>
+<text x="159" y="147" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">6</text>
+<text x="107" y="188" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">4</text>
+<rect x="164" y="132" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="221" y="147" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="169" y="188" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">5</text>
+<text x="26" y="230.0" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">3</text>
+<rect x="40" y="194" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="97" y="209" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="45" y="250" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">6</text>
+<rect x="102" y="194" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="133.0" y="232.0" font-size="22" text-anchor="middle" fill="#2563eb" font-weight="bold">ひ</text>
+<text x="159" y="209" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">1</text>
+<text x="107" y="250" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">7</text>
+<rect x="164" y="194" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="221" y="209" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="169" y="250" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">8</text>
+<text x="26" y="292.0" font-size="13" text-anchor="middle" fill="#6b7280" font-weight="normal">4</text>
+<rect x="40" y="256" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="71.0" y="294.0" font-size="22" text-anchor="middle" fill="#2563eb" font-weight="bold">ぞ</text>
+<text x="97" y="271" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">3</text>
+<text x="45" y="312" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">9</text>
+<rect x="102" y="256" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="133.0" y="294.0" font-size="22" text-anchor="middle" fill="#2563eb" font-weight="bold">ラ</text>
+<text x="159" y="271" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">4</text>
+<text x="107" y="312" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">10</text>
+<rect x="164" y="256" width="62" height="62" fill="#fffbeb" stroke="#b45309" rx="0"/>
+<text x="195.0" y="294.0" font-size="22" text-anchor="middle" fill="#2563eb" font-weight="bold">き</text>
+<text x="221" y="271" font-size="12" text-anchor="end" fill="#6b7280" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">2</text>
+<text x="169" y="312" font-size="10" text-anchor="start" fill="#9ca3af" font-weight="normal" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">11</text>
+<text x="40" y="340" font-size="12" text-anchor="start" fill="#6b7280" font-weight="normal">右上の数＝マスの値（4ビット）</text>
+<text x="40" y="358" font-size="12" text-anchor="start" fill="#6b7280" font-weight="normal">左下の数＝マスの番号（行×3＋列）</text>
+<text x="280" y="82" font-size="14" text-anchor="start" fill="#1f2937" font-weight="bold">マスの値</text>
+<text x="280" y="106" font-size="13" text-anchor="start" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="336" y="106" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">空き</text>
+<text x="280" y="128" font-size="13" text-anchor="start" fill="#2563eb" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">1〜5</text>
+<text x="336" y="128" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">先手の ひよこ・きりん・ぞう・ライオン・にわとり</text>
+<text x="280" y="150" font-size="13" text-anchor="start" fill="#dc2626" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">6〜10</text>
+<text x="336" y="150" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">後手の ひよこ・きりん・ぞう・ライオン・にわとり</text>
+<text x="280" y="182" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">持ち駒：駒の種類ごとに（先手の枚数, 後手の枚数）の組を 0〜5 の番号で 3ビット</text>
+<text x="280" y="204" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">手番：0＝先手、1＝後手</text>
+<text x="30" y="394" font-size="14" text-anchor="start" fill="#1f2937" font-weight="bold">ビットの並び（左が上位ビット、右が最下位ビット）</text>
+<rect x="30" y="440" width="13" height="34" fill="#e9d5ff" stroke="#9ca3af" rx="0"/>
+<text x="36.5" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="36.5" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">手番</text>
+<rect x="43" y="440" width="39" height="34" fill="#bbf7d0" stroke="#9ca3af" rx="0"/>
+<text x="62.5" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="62.5" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">ぞう</text>
+<rect x="82" y="440" width="39" height="34" fill="#bbf7d0" stroke="#9ca3af" rx="0"/>
+<text x="101.5" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="101.5" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">きりん</text>
+<rect x="121" y="440" width="39" height="34" fill="#bbf7d0" stroke="#9ca3af" rx="0"/>
+<text x="140.5" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="140.5" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">ひよこ</text>
+<rect x="160" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="186.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">2</text>
+<text x="186.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">C4</text>
+<rect x="212" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="238.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">4</text>
+<text x="238.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">B4</text>
+<rect x="264" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="290.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">3</text>
+<text x="290.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">A4</text>
+<rect x="316" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="342.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="342.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">C3</text>
+<rect x="368" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="394.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">1</text>
+<text x="394.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">B3</text>
+<rect x="420" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="446.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="446.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">A3</text>
+<rect x="472" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="498.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="498.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">C2</text>
+<rect x="524" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="550.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">6</text>
+<text x="550.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">B2</text>
+<rect x="576" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="602.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">0</text>
+<text x="602.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">A2</text>
+<rect x="628" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="654.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">8</text>
+<text x="654.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">C1</text>
+<rect x="680" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="706.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">9</text>
+<text x="706.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">B1</text>
+<rect x="732" y="440" width="52" height="34" fill="#fde68a" stroke="#9ca3af" rx="0"/>
+<text x="758.0" y="463" font-size="15" text-anchor="middle" fill="#1f2937" font-weight="bold" font-family="'Consolas','Menlo','DejaVu Sans Mono',monospace">7</text>
+<text x="758.0" y="432" font-size="11" text-anchor="middle" fill="#6b7280" font-weight="normal">A1</text>
+<path d="M30,486 v8 H43 v-8" fill="none" stroke="#7c3aed" stroke-width="2"/><text x="30" y="536" font-size="13" text-anchor="start" fill="#1f2937" font-weight="normal">手番 1ビット</text>
+<path d="M45,486 v8 H158 v-8" fill="none" stroke="#16a34a" stroke-width="2"/><text x="101.5" y="514" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">持ち駒 3×3＝9ビット</text>
+<path d="M162,486 v8 H782 v-8" fill="none" stroke="#b45309" stroke-width="2"/><text x="472.0" y="514" font-size="13" text-anchor="middle" fill="#1f2937" font-weight="normal">盤 12マス×4＝48ビット（A1 が最下位）</text>
+<text x="30" y="570" font-size="14" text-anchor="start" fill="#1f2937" font-weight="normal">16進で 0x000243010060897　＝　ビット 57 が手番、48〜56 が持ち駒、0〜47 が盤</text>
+</svg>

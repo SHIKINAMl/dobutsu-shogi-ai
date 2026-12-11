@@ -20,22 +20,30 @@
 
 ## 2. 全体の作り
 
-```
-┌──────────────────────────────────────────────────────────┐
-│ 画面  web/frontend（React + TypeScript）                    │
-│   ローカル版：FastAPI につなぐ ／ ブラウザ版：Web Worker で WebAssembly を動かす │
-├──────────────────────────────────────────────────────────┤
-│ Python  python/dobutsu                                    │
-│   agents/ kyoto/  AI（共通の形 select_move(game) で呼ぶ）      │
-│   perfect / online_table  完全解析の表を引く・圧縮する           │
-│   arena  AI同士の対局と成績     web/  ローカル版のサーバー          │
-│   rl/  強化学習の下準備（入力・環境・データ作成）                   │
-├──────────────────────────────────────────────────────────┤
-│ C++20 コア  core/                                         │
-│   dobutsu::  局面・合法手・評価・探索・後退解析                    │
-│   kyoto::    局面・合法手・評価・探索                            │
-│   → pybind11 で Python から、Emscripten でブラウザから使う        │
-└──────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+  UI["画面 web/frontend<br/>React + TypeScript<br/>動物将棋・京都将棋で共通"]
+
+  subgraph LOCAL["ローカル版"]
+    API["FastAPI サーバー web/<br/>対局の進行・解析"]
+    PY["Python python/dobutsu<br/>agents/・kyoto/：AI<br/>perfect：解析表を引く<br/>arena：AI同士の対局<br/>rl/：強化学習の下準備"]
+  end
+
+  subgraph BROWSER["ブラウザ版（GitHub Pages）"]
+    WK["Web Worker"]
+    WASM["WebAssembly"]
+    TBL[("圧縮した解析表 137MB")]
+  end
+
+  CORE["C++20 コア core/<br/>dobutsu::：ルール・探索・後退解析<br/>kyoto::：ルール・探索"]
+
+  UI -->|REST / WebSocket| API
+  UI --> WK
+  API --> PY
+  PY -->|pybind11| CORE
+  WK --> WASM
+  WK --> TBL
+  WASM -->|Emscripten でビルド| CORE
 ```
 
 方針：

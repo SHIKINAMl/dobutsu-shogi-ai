@@ -109,8 +109,8 @@ C++ コアを Emscripten で WebAssembly にしています（[core/wasm/wasm_ap
 
 | 対象 | 内容 |
 |---|---|
-| C++（[core/tests/](../core/tests/)） | 9,889チェック。合法手の数を素朴な実装と照合する perft、局面キー、千日手、探索、後退解析など |
-| Python（[tests/](../tests/)） | 48件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式 |
+| C++（[core/tests/](../core/tests/)） | 動物将棋 9,889チェック・京都将棋 71チェック。合法手の数を素朴な実装と照合する perft、局面キー、千日手、探索、後退解析など |
+| Python（[tests/](../tests/)） | 62件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式、京都将棋、強化学習の部品 |
 | ブラウザ版 | 手元のプレビューと公開ページで、Perfect 同士が78手で後手勝ちになることを確認 |
 
 GitHub Actions（[.github/workflows/pages.yml](../.github/workflows/pages.yml)）は、main への push で次を行います。
@@ -119,6 +119,6 @@ GitHub Actions（[.github/workflows/pages.yml](../.github/workflows/pages.yml)�
 2. C++ コアを WebAssembly にビルドする
 3. 画面をビルドし、圧縮版の表と一緒に GitHub Pages に公開する
 
-## 設計書
+## 設計メモ
 
-開発を始める前に書いた設計書（ルールの仕様、AIの計画、強化学習の計画など）は [DESIGN.md](DESIGN.md) にあります。
+全体の方針・ルールの決めごと・これからの計画は [設計メモ](DESIGN.md) にまとめています。

@@ -24,7 +24,7 @@ function useCellSize(v: VariantUI): number {
   return cell;
 }
 
-/** 対局者の表示名（例: 「人」「AlphaBeta（深さ6）」「指導用AI（70%）」） */
+/** 対局者の表示名（例: 「人」「AlphaBeta（深さ6）」「手加減AI（70%）」） */
 function playerLabel(p: PlayerState, agents: AgentSpec[]): string {
   if (p.type === "human") return "人";
   const label = agents.find((a) => a.kind === p.kind)?.label ?? p.name;

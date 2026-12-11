@@ -1,4 +1,4 @@
-// ブラウザ版の Perfect / 指導用AI（完全解析の表の圧縮版を、GitHub Pages などから直接読む）。
+// ブラウザ版の Perfect / 手加減AI（完全解析の表の圧縮版を、GitHub Pages などから直接読む）。
 //
 // 表は compact 形式（python/dobutsu/compact_table.py に詳しい説明）。
 // - 各局面に最善手（1手読みで並べた順位）が入っているので、1手につき「今の局面」1つだけを引けばよい
@@ -160,13 +160,13 @@ export interface DirectContext {
   children: ChildInfo[];
   /** 正規化した向きの局面 key で、順位 rank の手を指したあとの正規化キー（wasm で計算） */
   childKeyOf: (key: string, rank: number) => Promise<string>;
-  /** 指導用AIのランダムな手の候補（すぐ負けが決まる手と千日手で負ける手を除いた手） */
-  safeMoves: () => Promise<string[]>;
+  /** 手加減AIが最善手を外すときの候補（すぐ負けが決まる手・千日手で負ける手を除いた中で、1手読みの点数が最も高い手） */
+  fallbackMoves: () => Promise<string[]>;
 }
 
 /**
  * 表を引いて1手選ぶ。表にない局面なら null（呼び出し側で探索に任せる）。
- * accuracy=1 なら Perfect、accuracy<1 なら指導用AI（その確率で最善手、それ以外は安全な手からランダム）。
+ * accuracy=1 なら Perfect、accuracy<1 なら手加減AI（その確率で最善手、それ以外は1手読みの手）。
  */
 export async function selectPerfectDirect(ctx: DirectContext, accuracy = 1): Promise<{ move: string; info: AiInfo } | null> {
   const { children } = ctx;
@@ -181,8 +181,8 @@ export async function selectPerfectDirect(ctx: DirectContext, accuracy = 1): Pro
   if (!entry) return null;
 
   if (Math.random() >= accuracy) {
-    const safe = await ctx.safeMoves();
-    if (safe.length) return { move: pick(safe), info: info(scoreOf(entry.value)) };
+    const fb = await ctx.fallbackMoves();
+    if (fb.length) return { move: pick(fb), info: info(scoreOf(entry.value)) };
   }
 
   if (entry.best !== 255) {

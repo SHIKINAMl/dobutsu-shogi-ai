@@ -198,6 +198,34 @@ std::string analyze(const std::string& start, const std::string& moves, int dept
   }
 }
 
+/** 合法手それぞれの1手読みの点数（think の "greedy" と同じ計算）。手加減AIが最善手を外すときに使う */
+std::string greedy_scores(const std::string& start, const std::string& moves) {
+  try {
+    const Game g = make_game(start, moves);
+    const Position& p = g.position();
+    std::ostringstream o;
+    o << "[";
+    if (!g.is_over()) {
+      bool first = true;
+      for (Move m : p.legal_moves()) {
+        int v;
+        if (g.would_lose_by_repetition(m)) {
+          v = -kMate;
+        } else {
+          const Position c = p.after(m);
+          v = c.is_terminal() ? (c.status() == win_for(p.side_to_move()) ? kMate : -kMate) : -evaluate(c);
+        }
+        o << (first ? "" : ",") << "{\"move\":" << q(m.to_string()) << ",\"score\":" << v << "}";
+        first = false;
+      }
+    }
+    o << "]";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
 std::string hex_key(uint64_t k) {
   char buf[17];
   std::snprintf(buf, sizeof(buf), "%016llx", static_cast<unsigned long long>(k));
@@ -466,6 +494,7 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("children", &children);
   emscripten::function("ranked_child_key", &ranked_child_key);
   emscripten::function("position_keys", &position_keys);
+  emscripten::function("greedy_scores", &greedy_scores);
   emscripten::function("seed", &seed);
   emscripten::function("kyoto_state", &kyoto_state);
   emscripten::function("kyoto_think", &kyoto_think);

@@ -1,4 +1,4 @@
-// 完全解析の表の値から、手の良さを比べるための共通の型と関数（ブラウザ版の Perfect・指導用AI・解析が使う）。
+// 完全解析の表の値から、手の良さを比べるための共通の型と関数（ブラウザ版の Perfect・手加減AI・解析が使う）。
 
 export interface ChildInfo {
   move: string;

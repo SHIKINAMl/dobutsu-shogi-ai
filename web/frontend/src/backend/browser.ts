@@ -16,7 +16,7 @@ export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean }
 
 // ---------- Worker の呼び出し ----------
 
-type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys"
+type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys" | "greedy_scores"
   | "kyoto_state" | "kyoto_think" | "kyoto_analyze";
 type Variant = "dobutsu" | "kyoto";
 
@@ -68,8 +68,8 @@ const AGENTS: AgentSpec[] = [
   // 完全解析の表を読む（PERFECT_DATA_URL が設定されているときだけ）
   ...(HAS_PERFECT ? [
     {
-      kind: "teacher", label: "指導用AI", description: "完全解析をもとに手加減して指す。強さを調整できる。",
-      params: [{ name: "accuracy", label: "最善手を指す確率", type: "float" as const, default: 0.7, min: 0, max: 1, step: 0.05 }],
+      kind: "teacher", label: "手加減AI", description: "決めた割合だけ完全解析の最善手を指し、それ以外は1手読みで指す。強さを調整できる。",
+      params: [{ name: "accuracy", label: "完全解析どおりに指す割合", type: "float" as const, default: 0.7, min: 0, max: 1, step: 0.05 }],
       needs_perfect_table: true, available: true,
     },
     {
@@ -195,17 +195,22 @@ async function runAi(s: Session) {
             if (!k.key) throw new Error(k.error ?? "ranked_child_key");
             return k.key;
           },
-          safeMoves: async () => {
-            // 3手読みで「すぐ負けが決まる手」と千日手で負ける手を除く
-            const rows = await engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>(
-              "analyze", s.start, moves, 3);
-            return rows.filter((x) => !x.repetition_loss && x.score > -99000).map((x) => x.move);
+          fallbackMoves: async () => {
+            // 3手読みで「すぐ負けが決まる手」と千日手で負ける手を除き、残りの中で1手読みの点数がいちばん高い手
+            const [rows, greedy] = await Promise.all([
+              engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>("analyze", s.start, moves, 3),
+              engine().aux.call<{ move: string; score: number }[]>("greedy_scores", s.start, moves),
+            ]);
+            const safe = new Set(rows.filter((x) => !x.repetition_loss && x.score > -99000).map((x) => x.move));
+            const cands = greedy.filter((x) => safe.has(x.move));
+            const top = Math.max(...cands.map((x) => x.score));
+            return cands.filter((x) => x.score === top).map((x) => x.move);
           },
         }, accuracy);
         if (sel) {
           r = { ...sel.info, move: sel.move, seconds: (performance.now() - t0) / 1000 };
         } else {
-          // 表にない局面（指導用AIがライオンを取らなかった後など）は、AlphaBeta に任せる
+          // 表にない局面（手加減AIがライオンを取らなかった後など）は、AlphaBeta に任せる
           r = await engine().ai.call<AiInfo & { move?: string; error?: string }>("think", s.start, moves, "alphabeta", 8, 0);
         }
       } else {

@@ -10,6 +10,7 @@ declare module "@engine-wasm" {
     kyoto_state(start: string, moves: string): string;
     kyoto_think(start: string, moves: string, kind: string, depth: number, timeLimit: number): string;
     kyoto_analyze(start: string, moves: string, depth: number): string;
+    greedy_scores(start: string, moves: string): string;
     seed(s: number): void;
   }
   const createDobutsu: () => Promise<DobutsuModule>;

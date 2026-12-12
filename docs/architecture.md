@@ -2,8 +2,9 @@
 
 [← README に戻る](../README.md)
 
-1つの C++ コアを、Python（ローカル版・解析・計測）とブラウザ（WebAssembly）の両方から使う構成です。
-画面は React で1つだけ作り、AIの呼び先（サーバーか、ブラウザ内か）だけを切り替えて2通りに使います。
+1つの C++ コア（ルール・評価関数・探索・完全解析など、計算の中心部分）を、Python（ローカル版・解析・計測）とブラウザ（WebAssembly）の両方から使う構成です。
+使っている技術それぞれの説明は [使っている技術とサービス](tech_stack.md) にあります。
+画面は React（画面を部品の組み合わせで作るライブラリ）で1つだけ作り、AIの呼び先（サーバーか、ブラウザ内か）だけを切り替えて2通りに使います。
 
 ```mermaid
 flowchart TB
@@ -40,6 +41,7 @@ flowchart TB
 
 ### ビットボード
 
+ビットボードは、盤のマスを整数のビット1つずつに対応させ、盤全体をまとめて計算する方法です。
 12マスを16ビット整数の下位12ビットで表します（マス番号 = 行×3＋列、A1=0 … C4=11）。
 駒ごとの「動けるマス」は前もって表にしておき、「手番側の駒が利いているマス」や合法手をビット演算で求めます。
 
@@ -50,16 +52,16 @@ flowchart TB
 ### 手の番号
 
 指し手は「移動元 × 12 ＋ 移動先」の番号で表します（移動元 12〜14 は持ち駒を打つ手）。全部で180通りです。
-強化学習でニューラルネットの出力に対応させることを考えて、この形にしています。
+強化学習でニューラルネットワークの出力に対応させることを考えて、この形にしています。
 
 ## Python（[python/dobutsu/](../python/dobutsu/)）
 
-C++ コアを pybind11 で `dobutsu._core` として公開し、scikit-build-core と uv でビルドします（`uv sync` で C++ のビルドまで済む）。
+C++ コアを pybind11（C++ の関数を Python から呼べるようにするライブラリ）で `dobutsu._core` として公開し、scikit-build-core と uv（Python のパッケージ管理の道具）でビルドします（`uv sync` で C++ のビルドまで済む）。
 ビルドの中で何が起きているかは [ビルドの仕組み](build.md) に詳しく書いています。
 
 | ファイル | 中身 |
 |---|---|
-| [agents/](../python/dobutsu/agents/) | 全AIを共通の `select_move(game)` で扱う。GUI 用の説明・パラメータの一覧も持つ（強化学習AI `alphazero` は C++ の推論で動き、PyTorch 不要） |
+| [agents/](../python/dobutsu/agents/) | 全AIを共通の `select_move(game)` で扱う。対局画面用の説明・設定項目の一覧も持つ（強化学習AI `alphazero` は C++ の推論で動き、PyTorch 不要） |
 | [arena.py](../python/dobutsu/arena.py) | AI同士の対局と対戦成績 |
 | [perfect.py](../python/dobutsu/perfect.py) | 解析表の読み込みと、手の良さの順位付け |
 | [solve.py](../python/dobutsu/solve.py) | 完全解析のコマンド（`uv run dobutsu-solve`） |
@@ -69,7 +71,7 @@ C++ コアを pybind11 で `dobutsu._core` として公開し、scikit-build-cor
 
 ### ローカル版のサーバー
 
-FastAPI で、REST と WebSocket を提供します。
+FastAPI（Python で Web のサーバーを作るライブラリ）で、REST（URL ごとに決まった操作をする、ふつうの Web の呼び出し）と WebSocket（つないだままにして、サーバーから画面へ随時知らせる通信）を提供します。
 
 | API | 内容 |
 |---|---|
@@ -83,7 +85,7 @@ FastAPI で、REST と WebSocket を提供します。
 | `GET /api/games/{id}/review` | 形勢の推移と悪手 |
 | `WS /ws/games/{id}` | 対局の状態を送る（AI が指すたびに画面を更新） |
 
-AI の思考は別スレッドで動かし、指すたびに WebSocket で画面へ送ります。
+AI の思考は別スレッド（並行して動く別の処理の流れ）で動かし、指すたびに WebSocket で画面へ送ります。
 解析表（2.35GB）は起動後にバックグラウンドで読み込み、読み込み中も対局はできます。
 
 ## 画面（[web/frontend/](../web/frontend/)）
@@ -111,13 +113,15 @@ C++ コアを Emscripten で WebAssembly にしています（[core/wasm/wasm_ap
 
 ## テストと CI
 
+CI（継続的インテグレーション）は、変更のたびに自動でビルドやテストをする仕組みです。
+
 | 対象 | 内容 |
 |---|---|
 | C++（[core/tests/](../core/tests/)） | 動物将棋 9,889チェック・京都将棋 71チェック。合法手の数を素朴な実装と照合する perft、局面キー、千日手、探索、後退解析など |
 | Python（[tests/](../tests/)） | 95件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式、京都将棋、強化学習の部品（C++ の MCTS が Python の参照実装と一致すること、C++ の推論が PyTorch と一致することを含む） |
 | ブラウザ版 | 手元のプレビューと公開ページで、Perfect 同士が78手で後手勝ちになることを確認 |
 
-GitHub Actions（[.github/workflows/pages.yml](../.github/workflows/pages.yml)）は、main への push で次を行います。
+GitHub Actions（[.github/workflows/pages.yml](../.github/workflows/pages.yml)）は、main ブランチ（公開に使う本流）に変更が送られる（push）たびに、次を行います。
 
 1. 解析表の作り方が変わっていれば、全局面を解析して圧縮版を作る（変わっていなければキャッシュを使う）
 2. C++ コアを WebAssembly にビルドする

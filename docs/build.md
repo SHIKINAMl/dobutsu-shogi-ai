@@ -4,7 +4,7 @@
 
 このプロジェクトでは、速さが要る部分を C++ で書き、それを Python から `import dobutsu` で使います。
 このページでは、`uv sync` と打ってから `import dobutsu` できるようになるまでに何が起きているかと、
-学習用 PC（Visual Studio の C++ ツールがない Windows）でビルドを通したときに起きた問題と解決を説明します。
+開発用 PC（Visual Studio の C++ ツールがない Windows）でビルドを通したときに起きた問題と解決を説明します。
 
 - [全体の流れ](#全体の流れ)
 - [uv sync で起きること](#uv-sync-で起きること)
@@ -142,7 +142,7 @@ PYBIND11_MODULE(_core, m) {           // ← PyInit__core を作るマクロ
 
 ### numpy の配列を、コピーせずに受け渡す
 
-強化学習の MCTS（[core/bindings/rl_bindings.hpp](../core/bindings/rl_bindings.hpp)）では、ネットの入力・出力を numpy の配列でやりとりします。
+強化学習の MCTS（[core/bindings/rl_bindings.hpp](../core/bindings/rl_bindings.hpp)）では、ニューラルネットワーク（ネット）の入力・出力を numpy の配列でやりとりします。
 
 ```cpp
 .def("scatter", [](M& self, py::array_t<float, py::array::c_style | py::array::forcecast> logits,
@@ -222,7 +222,7 @@ explicit = true                          # 名前を指定したパッケージ�
 - 入る版は `torch==2.14.1+cu130` のように、`+` の後ろに CUDA の版が付きます（「ローカル版」という版の書き方）
 - GPU 版の wheel には、CUDA の実行時ライブラリと cuDNN が入っています。**CUDA Toolkit を別に入れる必要はなく**、
   必要なのは NVIDIA のドライバだけです
-- ドライバは、自分が対応する CUDA の版以下で作られたプログラムを動かせます。この PC のドライバ（610.88）は CUDA 13.3 まで対応しているので、
+- ドライバは、自分が対応する CUDA の版以下で作られたプログラムを動かせます。開発用 PC のドライバ（610.88）は CUDA 13.3 まで対応しているので、
   CUDA 13.0 向けの PyTorch が動きます（`nvidia-smi` の表示の上の行に `CUDA UMD Version` として出る）
 - `explicit = true` にしないと、uv が numpy なども PyTorch の配布サーバーから探してしまい、思わぬ版が入ることがあります
 
@@ -236,7 +236,7 @@ uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available
 
 ## MinGW でのビルド
 
-学習用 PC には Visual Studio 2019・2022 が入っていましたが、**C++ のツール（MSVC）は入っていません** でした
+開発用 PC には Visual Studio 2019・2022 が入っていましたが、**C++ のツール（MSVC）は入っていません** でした
 （Visual Studio は、使う言語ごとに「ワークロード」を選んで入れる）。代わりに MinGW-w64 の GCC 14 があったので、それでビルドしました。
 ここでは、そのときに起きた3つの問題を順に説明します。
 

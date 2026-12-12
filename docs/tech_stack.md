@@ -48,7 +48,7 @@ flowchart LR
 | ビルド | CMake・Ninja・GCC（MinGW）/ MSVC | C++ をコンパイルして、Python のモジュールと WebAssembly を作る |
 | 橋渡し | pybind11・scikit-build-core・uv | C++ を Python から呼べるようにし、`uv sync` 1回でビルドまで済ませる |
 | AI と評価 | Python・numpy・pytest | AI の共通の形、対局、正解との比較、テスト |
-| 強化学習 | PyTorch・CUDA・cuDNN | ニューラルネットの学習と推論を GPU で行う |
+| 強化学習 | PyTorch・CUDA・cuDNN | ニューラルネットワークの学習と推論を GPU で行う |
 | ローカル版の画面 | FastAPI・uvicorn・React・TypeScript・Vite | サーバーが AI を動かし、ブラウザの画面に送る |
 | ブラウザ版 | Emscripten（WebAssembly）・Web Worker | 同じ C++ をブラウザの中で動かす（サーバー不要） |
 | 公開 | GitHub・GitHub Actions・GitHub Pages | push するとビルドして、Web に公開する |
@@ -93,7 +93,7 @@ Python モジュール（`_core`）、WebAssembly の4つを書いています�
 **中の仕組み**：ファイルどうしの依存関係（このファイルが変わったら、あれを作り直す）をグラフとして持ち、
 変わった部分だけを、CPU のコア数だけ並列に作り直します。手順書は機械が読む前提の単純な形式なので、読み込みも速いです。
 
-**このプロジェクトでは**：この PC では Windows 標準の make 系の道具（`mingw32-make`）が、
+**このプロジェクトでは**：開発用 PC では Windows 標準の make 系の道具（`mingw32-make`）が、
 **日本語を含むフォルダ名**（`ドキュメント`）を正しく扱えずにビルドが失敗しました。Ninja は UTF-8 のパスを正しく扱えるので、Ninja を使っています。
 
 → [ビルドの仕組み：日本語のパスと Ninja](build.md#日本語のパスと-ninja)
@@ -107,7 +107,7 @@ Linux では **GCC** が標準的です。**MinGW-w64** は、GCC を Windows �
 できた部品（オブジェクトファイル）を「リンカ」が1つにまとめて、実行ファイルや DLL（`.pyd` は Python 用の DLL）にします。
 GCC で作ったものは、実行時に GCC の部品（`libstdc++-6.dll` など）を必要とします。
 
-**このプロジェクトでは**：本来は MSVC を想定していますが、学習用の PC には Visual Studio の C++ ツールが入っていなかったので、
+**このプロジェクトでは**：本来は MSVC を想定していますが、開発用 PC には Visual Studio の C++ ツールが入っていなかったので、
 MinGW の GCC 14 でビルドしています。そのままだと GCC の部品の DLL が見つからずに読み込みに失敗したので、
 それらを `.pyd` の中に取り込む **静的リンク**（`-static`）にしています。GitHub Actions（Linux）では GCC、ブラウザ版では Emscripten（中身は Clang）を使います。
 
@@ -235,13 +235,13 @@ uvicorn は ASGI という決まりに沿ったサーバーで、たくさんの
 （RTX 4070 Ti は 7,680 個）。CPU が GPU に「この計算（**カーネル**）をこのデータで実行して」と1つずつ命令を送ります。
 命令を送るのには毎回、数〜数十マイクロ秒の手間がかかります。データは CPU のメモリと GPU のメモリの間でコピーする必要があります。
 
-**このプロジェクトでは**：学習用 PC の RTX 4070 Ti（メモリ 12GB）で、ネットの学習と、自己対戦中の局面の評価を行います。
+**このプロジェクトでは**：開発用 PC の RTX 4070 Ti（メモリ 12GB）で、ネットの学習と、自己対戦中の局面の評価を行います。
 
 → [GPU と高速化：GPU の中で何が起きているか](performance.md#gpu-の中で何が起きているか)
 
 ### cuDNN
 
-**何か**：NVIDIA の、ニューラルネット用の計算（畳み込みなど）を速く行うライブラリ。
+**何か**：NVIDIA の、ニューラルネットワーク用の計算（畳み込みなど）を速く行うライブラリ。
 
 **中の仕組み**：畳み込みには計算のやり方（アルゴリズム）がいくつもあり、入力の大きさによって速いものが違います。
 PyTorch で `torch.backends.cudnn.benchmark = True` にすると、最初に何通りか試して、いちばん速いものを使い続けます。

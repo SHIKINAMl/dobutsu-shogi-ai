@@ -233,7 +233,6 @@ def run(cfg: TrainConfig, out: Path, resume: bool) -> None:
     torch.backends.cudnn.benchmark = True
     torch.manual_seed(cfg.seed)
     rng = np.random.default_rng(cfg.seed)
-    spec = get_spec(cfg.game)
 
     start_iter = 1
     if resume and (out / "latest.pt").exists():
@@ -251,6 +250,7 @@ def run(cfg: TrainConfig, out: Path, resume: bool) -> None:
         net = PolicyValueNet(cfg.net).to(device)
         opt = torch.optim.AdamW(net.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
         (out / "config.json").write_text(json.dumps(asdict(cfg), indent=2, ensure_ascii=False), encoding="utf-8")
+    spec = get_spec(cfg.game)  # 続きからのときは保存した設定のゲーム（コマンドラインの --game ではない）
     n_params = sum(p.numel() for p in net.parameters())
     print(f"device {device} ({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'cpu'}), "
           f"params {n_params:,}, out {out}")

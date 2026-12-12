@@ -31,7 +31,7 @@ function playerLabel(p: PlayerState, agents: AgentSpec[]): string {
   const prm = p.params ?? {};
   if (p.kind === "alphabeta" && Number(prm.time_limit) > 0) return `${label}（${prm.time_limit}秒）`;
   if ((p.kind === "alphabeta" || p.kind === "minimax") && prm.depth) return `${label}（深さ${prm.depth}）`;
-  if (p.kind === "teacher" && prm.accuracy !== undefined) return `${label}（${Math.round(Number(prm.accuracy) * 100)}%）`;
+  if (p.kind === "teacher" && prm.accuracy !== undefined) return `${label}（${Math.round(Number(prm.accuracy) * 100)}%・深さ${prm.depth ?? 3}）`;
   return label;
 }
 
@@ -76,6 +76,7 @@ export default function App() {
     if (v === variantId) return;
     history.replaceState(null, "", v === "kyoto" ? "#kyoto" : location.pathname + location.search);
     setVariantId(v);
+    currentId.current = null;
     setGame(null);
     setAnalysis(null);
     setReview(null);
@@ -94,7 +95,10 @@ export default function App() {
   }, [status?.perfect]);
 
   // ---------- 対局の状態を受け取る ----------
+  // 今の対局の id。前の対局から遅れて届いた状態で、新しい対局の表示を上書きしないようにする
+  const currentId = useRef<string | null>(null);
   const applyState = useCallback((s: GameState) => {
+    if (currentId.current !== null && s.id !== currentId.current) return;
     setGame((old) => (old && old.id === s.id && old.version > s.version ? old : s));
   }, []);
   useEffect(() => {
@@ -121,6 +125,7 @@ export default function App() {
   const newGame = () => run(async () => {
     followLatest.current = true;
     const s = await api.newGame(setup.sente, setup.gote, aiDelay, undefined, variantId);
+    currentId.current = s.id;
     setViewPly(0);
     setAnalysis(null);
     setReview(null);
@@ -155,7 +160,9 @@ export default function App() {
 
   useEffect(() => {
     if (!game) return;
-    api.review(game.id).then(setReview).catch(() => {});
+    let cancelled = false;
+    api.review(game.id).then((r) => !cancelled && setReview(r)).catch(() => {});
+    return () => { cancelled = true; };
   }, [game?.id, game?.ply]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- 盤のクリック ----------

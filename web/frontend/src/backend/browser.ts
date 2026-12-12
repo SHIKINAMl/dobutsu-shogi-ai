@@ -19,7 +19,7 @@ export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean }
 
 // ---------- Worker の呼び出し ----------
 
-type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys" | "greedy_scores"
+type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys"
   | "kyoto_state" | "kyoto_think" | "kyoto_analyze" | "az_think" | "kyoto_az_think";
 type Variant = "dobutsu" | "kyoto";
 
@@ -77,8 +77,11 @@ const AGENTS: AgentSpec[] = [
   // 完全解析の表を読む（PERFECT_DATA_URL が設定されているときだけ）
   ...(HAS_PERFECT ? [
     {
-      kind: "teacher", label: "手加減AI", description: "決めた割合だけ完全解析の最善手を指し、それ以外は1手読みで指す。強さを調整できる。",
-      params: [{ name: "accuracy", label: "完全解析どおりに指す割合", type: "float" as const, default: 0.7, min: 0, max: 1, step: 0.05 }],
+      kind: "teacher", label: "手加減AI", description: "決めた割合だけ完全解析の最善手を指し、それ以外は決めた深さまで読んで指す。強さを調整できる。",
+      params: [
+        { name: "accuracy", label: "完全解析どおりに指す割合", type: "float" as const, default: 0.7, min: 0, max: 1, step: 0.05 },
+        { name: "depth", label: "外したときの読みの深さ", type: "int" as const, default: 3, min: 1, max: 6, step: 1 },
+      ],
       needs_perfect_table: true, available: true,
     },
     {
@@ -122,7 +125,7 @@ function agentName(p: PlayerSpec): string {
   switch (p.kind) {
     case "minimax": return `minimax(d${d ?? 3})`;
     case "alphabeta": return t > 0 ? `alphabeta(${t}s)` : `alphabeta(d${d ?? 6})`;
-    case "teacher": return `teacher(${Math.round(Number(p.params?.accuracy ?? 0.7) * 100)}%)`;
+    case "teacher": return `teacher(${Math.round(Number(p.params?.accuracy ?? 0.7) * 100)}%,d${p.params?.depth ?? 3})`;
     case "alphazero": return `alphazero(${Number(p.params?.simulations ?? 200)}回)`;
     default: return p.kind ?? "AI";
   }
@@ -212,13 +215,15 @@ async function runAi(s: Session) {
             return k.key;
           },
           fallbackMoves: async () => {
-            // 3手読みで「すぐ負けが決まる手」と千日手で負ける手を除き、残りの中で1手読みの点数がいちばん高い手
-            const [rows, greedy] = await Promise.all([
-              engine().aux.call<{ move: string; score: number; repetition_loss: boolean }[]>("analyze", s.start, moves, 3),
-              engine().aux.call<{ move: string; score: number }[]>("greedy_scores", s.start, moves),
+            // 3手読みで「すぐ負けが決まる手」と千日手で負ける手を除き、残りの中で AlphaBeta（決めた深さ）の評価値がいちばん高い手
+            type Row = { move: string; score: number; repetition_loss: boolean };
+            const depth = Math.max(1, Math.min(6, Number(p.params?.depth ?? 3)));
+            const [safety, rows] = await Promise.all([
+              engine().aux.call<Row[]>("analyze", s.start, moves, 3),
+              depth === 3 ? Promise.resolve(null) : engine().aux.call<Row[]>("analyze", s.start, moves, depth),
             ]);
-            const safe = new Set(rows.filter((x) => !x.repetition_loss && x.score > -99000).map((x) => x.move));
-            const cands = greedy.filter((x) => safe.has(x.move));
+            const safe = new Set(safety.filter((x) => !x.repetition_loss && x.score > -99000).map((x) => x.move));
+            const cands = (rows ?? safety).filter((x) => safe.has(x.move));
             const top = Math.max(...cands.map((x) => x.score));
             return cands.filter((x) => x.score === top).map((x) => x.move);
           },

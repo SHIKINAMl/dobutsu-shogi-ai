@@ -63,8 +63,9 @@ AGENT_SPECS: list[AgentSpec] = [
     AgentSpec("alphabeta", "AlphaBeta", "むだな読みを省いて深く読む。探索AIでいちばん強い。",
               [ParamSpec("depth", "読む深さ", "int", 6, 1, 20, 1),
                ParamSpec("time_limit", "1手の時間（秒）", "float", 0.0, 0.0, 5.0, 0.1)]),
-    AgentSpec("teacher", "手加減AI", "決めた割合だけ完全解析の最善手を指し、それ以外は1手読みで指す。強さを調整できる。",
-              [ParamSpec("accuracy", "完全解析どおりに指す割合", "float", 0.7, 0.0, 1.0, 0.05)], True),
+    AgentSpec("teacher", "手加減AI", "決めた割合だけ完全解析の最善手を指し、それ以外は決めた深さまで読んで指す。強さを調整できる。",
+              [ParamSpec("accuracy", "完全解析どおりに指す割合", "float", 0.7, 0.0, 1.0, 0.05),
+               ParamSpec("depth", "外したときの読みの深さ", "int", 3, 1, 6, 1)], True),
     AgentSpec("perfect", "Perfect（完全解析）", "全局面の解析結果から、つねに最善手を指す。最強。", [], True),
 ]
 

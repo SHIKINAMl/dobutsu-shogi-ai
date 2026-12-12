@@ -10,7 +10,6 @@ declare module "@engine-wasm" {
     kyoto_state(start: string, moves: string): string;
     kyoto_think(start: string, moves: string, kind: string, depth: number, timeLimit: number): string;
     kyoto_analyze(start: string, moves: string, depth: number): string;
-    greedy_scores(start: string, moves: string): string;
     seed(s: number): void;
     /** 強化学習AIの重みファイル（models/alphazero_<game>.bin）の中身を読み込む。どちらのゲーム用かはファイルに書いてある */
     az_load(bytes: Uint8Array): string;

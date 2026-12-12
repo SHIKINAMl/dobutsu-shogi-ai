@@ -160,13 +160,13 @@ export interface DirectContext {
   children: ChildInfo[];
   /** 正規化した向きの局面 key で、順位 rank の手を指したあとの正規化キー（wasm で計算） */
   childKeyOf: (key: string, rank: number) => Promise<string>;
-  /** 手加減AIが最善手を外すときの候補（すぐ負けが決まる手・千日手で負ける手を除いた中で、1手読みの点数が最も高い手） */
+  /** 手加減AIが最善手を外すときの候補（すぐ負けが決まる手・千日手で負ける手を除いた中で、AlphaBeta の評価値が最も高い手） */
   fallbackMoves: () => Promise<string[]>;
 }
 
 /**
  * 表を引いて1手選ぶ。表にない局面なら null（呼び出し側で探索に任せる）。
- * accuracy=1 なら Perfect、accuracy<1 なら手加減AI（その確率で最善手、それ以外は1手読みの手）。
+ * accuracy=1 なら Perfect、accuracy<1 なら手加減AI（その確率で最善手、それ以外は AlphaBeta で読んだ手）。
  */
 export async function selectPerfectDirect(ctx: DirectContext, accuracy = 1): Promise<{ move: string; info: AiInfo } | null> {
   const { children } = ctx;

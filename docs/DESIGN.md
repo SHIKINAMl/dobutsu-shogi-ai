@@ -90,7 +90,7 @@ flowchart TB
 |---|---|---|
 | ランダム・1手読み・Minimax・AlphaBeta | ○ | ○ |
 | Perfect（完全解析） | ○ | — |
-| 手加減AI（完全解析＋1手読み） | ○ | — |
+| 手加減AI（完全解析＋AlphaBeta） | ○ | — |
 | 強化学習AI（AlphaZero型） | ○ | ○ |
 
 AI はすべて `select_move(game)` で呼べる形にそろえ、画面・AI同士の対局・評価のどこからでも同じように使えるようにしています。

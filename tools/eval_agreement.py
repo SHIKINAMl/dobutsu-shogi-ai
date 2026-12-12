@@ -28,7 +28,7 @@ AGENTS = [
     ("alphabeta", {"depth": 4}),
     ("alphabeta", {"depth": 6}),
     ("alphabeta", {"depth": 8}),
-    ("teacher", {"accuracy": 0.7}),
+    ("teacher", {"accuracy": 0.7, "depth": 3}),
     ("perfect", {}),
 ]
 

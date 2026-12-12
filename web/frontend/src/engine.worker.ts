@@ -26,7 +26,7 @@ function loadAz(url: string): Promise<void> {
   return p;
 }
 
-self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys" | "greedy_scores" | "kyoto_state" | "kyoto_think" | "kyoto_analyze" | "az_think" | "kyoto_az_think"; args: (string | number)[] }>) => {
+self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys" | "kyoto_state" | "kyoto_think" | "kyoto_analyze" | "az_think" | "kyoto_az_think"; args: (string | number)[] }>) => {
   const { id, method, args } = ev.data;
   try {
     const m = await ready;

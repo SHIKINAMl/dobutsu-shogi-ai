@@ -1,0 +1,46 @@
+"""強化学習（AlphaZero型）で学習したネット＋MCTS で指すAI。PyTorch は要らない。
+
+ネットの推論も MCTS も C++（core/include/rl/）で動く。重みは models/alphazero_dobutsu.bin
+（python -m dobutsu.rl.export で、学習したチェックポイントから書き出したもの）。ブラウザ版と同じファイル・同じ計算。
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from .. import Game, Move, _core
+from .base import Agent, MoveInfo
+
+MODEL_PATH = Path(__file__).resolve().parents[3] / "models" / "alphazero_dobutsu.bin"
+
+
+@lru_cache(maxsize=4)
+def load_net(path: str) -> _core.AZNet:
+    return _core.AZNet(Path(path).read_bytes())
+
+
+def model_available(path: Path = MODEL_PATH) -> bool:
+    return path.is_file()
+
+
+class AlphaZeroNetAgent(Agent):
+    kind = "alphazero"
+
+    def __init__(self, simulations: int = 200, model: str | Path | None = None, seed: int = 0) -> None:
+        super().__init__()
+        self.simulations = max(1, int(simulations))
+        self.model = Path(model) if model else MODEL_PATH
+        if not self.model.is_file():
+            raise FileNotFoundError(f"学習したネットがありません: {self.model}")
+        self.net = load_net(str(self.model))
+        self.seed = seed
+
+    @property
+    def name(self) -> str:
+        return f"alphazero(sims={self.simulations})"
+
+    def select_move(self, game: Game) -> Move:
+        r = _core.az_search(self.net, game.position, list(game.keys), self.simulations, self.seed)
+        self.last_info = MoveInfo(score=int(round(r["q"] * 1000)), nodes=int(r["visits"]), pv=[str(m) for m in r["pv"]])
+        return r["move"]

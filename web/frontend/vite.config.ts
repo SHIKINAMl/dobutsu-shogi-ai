@@ -24,7 +24,10 @@ export default defineConfig(({ mode }) => {
       outDir: pages ? "dist-pages" : "../../python/dobutsu/web/static",
       emptyOutDir: true,
     },
-    server: pages ? {} : {
+    server: pages ? {
+      // 強化学習AIの重み（リポジトリ直下の models/）を開発サーバーでも配信する
+      fs: { allow: [fileURLToPath(new URL("../..", import.meta.url))] },
+    } : {
       proxy: {
         "/api": "http://127.0.0.1:8000",
         "/ws": { target: "ws://127.0.0.1:8000", ws: true },

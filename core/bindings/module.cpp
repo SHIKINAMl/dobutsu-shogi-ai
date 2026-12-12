@@ -441,6 +441,7 @@ PYBIND11_MODULE(_core, m) {
   bind_kyoto(k);
 
   // ---- 強化学習（AlphaZero型の MCTS と、ネットの入力の作成）----
+  rl_bind::bind_aznet(m);
   rl_bind::bind_rl<rl::DobutsuTraits>(m);
   rl_bind::bind_rl<rl::KyotoTraits>(k);
 }

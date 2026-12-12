@@ -71,6 +71,8 @@ endif()
 if(EMSCRIPTEN)
   add_executable(dobutsu_wasm core/wasm/wasm_api.cpp)
   target_link_libraries(dobutsu_wasm PRIVATE dobutsu_core)
+  # 強化学習AIのネットの推論（core/include/rl/net.hpp）を WebAssembly の SIMD で速くする
+  target_compile_options(dobutsu_wasm PRIVATE -msimd128)
   target_link_options(dobutsu_wasm PRIVATE
     -lembind -O3
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createDobutsu

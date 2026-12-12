@@ -59,7 +59,7 @@ C++ コアを pybind11 で `dobutsu._core` として公開し、scikit-build-cor
 
 | ファイル | 中身 |
 |---|---|
-| [agents/](../python/dobutsu/agents/) | 全AIを共通の `select_move(game)` で扱う。GUI 用の説明・パラメータの一覧も持つ |
+| [agents/](../python/dobutsu/agents/) | 全AIを共通の `select_move(game)` で扱う。GUI 用の説明・パラメータの一覧も持つ（強化学習AI `alphazero` は C++ の推論で動き、PyTorch 不要） |
 | [arena.py](../python/dobutsu/arena.py) | AI同士の対局と対戦成績 |
 | [perfect.py](../python/dobutsu/perfect.py) | 解析表の読み込みと、手の良さの順位付け |
 | [solve.py](../python/dobutsu/solve.py) | 完全解析のコマンド（`uv run dobutsu-solve`） |
@@ -107,13 +107,14 @@ C++ コアを Emscripten で WebAssembly にしています（[core/wasm/wasm_ap
 
 - Web Worker を2つ使います。1つは AI の思考用、もう1つは状態の計算と解析用です。AI が考えている間も、画面と解析は止まりません
 - 完全解析の表は、圧縮版から必要な区画だけを読みます（[解析表の圧縮とWeb公開](compression.md)）
+- 強化学習AIは、学習したネットの重み（[models/alphazero_dobutsu.bin](../models/alphazero_dobutsu.bin)、約1MB）を初めて使うときに読み込み、C++ の推論（[core/include/rl/net.hpp](../core/include/rl/net.hpp)）と MCTS で手を選びます（[強化学習AI：ブラウザで動かす](alphazero.md#ブラウザで動かす)）
 
 ## テストと CI
 
 | 対象 | 内容 |
 |---|---|
 | C++（[core/tests/](../core/tests/)） | 動物将棋 9,889チェック・京都将棋 71チェック。合法手の数を素朴な実装と照合する perft、局面キー、千日手、探索、後退解析など |
-| Python（[tests/](../tests/)） | 73件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式、京都将棋、強化学習の部品（C++ の MCTS が Python の参照実装と一致することを含む） |
+| Python（[tests/](../tests/)） | 80件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式、京都将棋、強化学習の部品（C++ の MCTS が Python の参照実装と一致すること、C++ の推論が PyTorch と一致することを含む） |
 | ブラウザ版 | 手元のプレビューと公開ページで、Perfect 同士が78手で後手勝ちになることを確認 |
 
 GitHub Actions（[.github/workflows/pages.yml](../.github/workflows/pages.yml)）は、main への push で次を行います。

@@ -7,7 +7,9 @@
 
 #include <vector>
 
+#include "rl/az_player.hpp"
 #include "rl/mcts.hpp"
+#include "rl/net.hpp"
 
 namespace rl_bind {
 
@@ -119,6 +121,52 @@ void bind_rl(py::module_ m) {
       .def("root_position", [](const M& self, int t) { return self.root(t).pos; }, py::arg("tree"))
       .def("is_terminal", [](const M& self, int t) { return self.root(t).terminal; }, py::arg("tree"))
       .def("node_count", &M::node_count, py::arg("tree"));
+
+  m.def("az_search", [](const rl::PolicyValueNet& net, const Position& pos, const std::vector<uint64_t>& history,
+                        int simulations, uint64_t seed) {
+        rl::AZMove<G> r;
+        {
+          py::gil_scoped_release release;
+          r = rl::az_search<G>(net, pos, history, simulations, seed);
+        }
+        py::dict d;
+        d["move"] = r.move;
+        d["q"] = r.q;
+        d["visits"] = r.visits;
+        d["visit_share"] = r.visit_share;
+        d["pv"] = r.pv;
+        return d;
+      }, py::arg("net"), py::arg("position"), py::arg("history") = std::vector<uint64_t>{},
+      py::arg("simulations") = 200, py::arg("seed") = 0,
+      "学習したネット（C++ の推論）と MCTS で1手を選ぶ。{move, q, visits, visit_share, pv}");
+}
+
+// 学習したネットの推論（C++）。ゲームによらないので、1回だけ公開する
+inline void bind_aznet(py::module_ m) {
+  using N = rl::PolicyValueNet;
+  py::class_<N>(m, "AZNet", "学習したネット（dobutsu.rl.export で書き出した重み）の、C++ による推論")
+      .def(py::init([](py::bytes data) {
+             const std::string s = data;
+             return new N(N::from_bytes(s.data(), s.size()));
+           }), py::arg("data"), "重みファイルの中身（bytes）から作る")
+      .def_property_readonly("game", [](const N& n) { return n.shape().game == 0 ? "dobutsu" : "kyoto"; })
+      .def_property_readonly("num_actions", [](const N& n) { return n.shape().num_actions; })
+      .def("forward", [](const N& n, py::array_t<float, py::array::c_style | py::array::forcecast> obs) {
+            const rl::NetShape& s = n.shape();
+            if (obs.ndim() != 4 || obs.shape(1) != s.planes || obs.shape(2) != s.rows || obs.shape(3) != s.cols)
+              throw std::invalid_argument("forward: obs must be (n, planes, rows, cols)");
+            const int k = int(obs.shape(0));
+            py::array_t<float> logits({k, s.num_actions});
+            py::array_t<float> values(k);
+            const float* in = obs.data();
+            float* lp = logits.mutable_data();
+            float* vp = values.mutable_data();
+            {
+              py::gil_scoped_release release;
+              n.forward_batch(in, k, lp, vp);
+            }
+            return py::make_tuple(logits, values);
+          }, py::arg("obs"), "(logits (n, num_actions), values (n,)) を返す");
 }
 
 }  // namespace rl_bind

@@ -38,7 +38,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: data/pages
-          key: perfect-compact-${{ hashFiles('core/src/**', 'core/include/**', 'core/bindings/**', 'python/dobutsu/solve.py', 'python/dobutsu/compact_table.py') }}
+          # 強化学習の部分（core/include/rl/、rl_bindings.hpp）は表に関係しないので、キーから外す
+          key: perfect-compact-${{ hashFiles('core/src/**', 'core/include/**', 'core/bindings/**', '!core/include/rl/**', '!core/bindings/rl_bindings.hpp', 'python/dobutsu/solve.py', 'python/dobutsu/compact_table.py') }}
 
       - uses: astral-sh/setup-uv@v6
         if: steps.table.outputs.cache-hit != 'true'

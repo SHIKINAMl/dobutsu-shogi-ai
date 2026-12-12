@@ -13,7 +13,7 @@
 ### ▶ [ブラウザで遊ぶ（GitHub Pages）](https://shikinaml.github.io/dobutsu-shogi-ai/)
 
 インストール不要です。AIと対局したり、AI同士の対局を観戦したり、1手ごとに「この手で勝てるか」を確かめたりできます。
-完全解析のAIも、サーバーなしでブラウザの中で動きます。
+完全解析のAIも、自己対戦だけで学んだ強化学習AI（AlphaZero型）も、サーバーなしでブラウザの中で動きます。
 
 ---
 
@@ -27,7 +27,7 @@
 | [解析表の圧縮とWeb公開](docs/compression.md) | 2.35GB の表を何も失わずに137MBにした4つの工夫、ブラウザが1手を選ぶ流れ、公開の流れ |
 | [アーキテクチャと実装](docs/architecture.md) | C++ コア（ビットボード）、Python・FastAPI、同じ画面を2通りに使うしくみ、WebAssembly、テストと CI |
 | [京都将棋](docs/kyoto.md) | 京都将棋のルールエンジン、探索AI、対局画面、強化学習の下準備（局面の入力・環境・データ作成） |
-| [強化学習AI（AlphaZero型）](docs/alphazero.md) | 自己対戦だけで強くなる AI。ネットワーク・MCTS（PUCT）・自己対戦・学習の仕組み、C++ 版の MCTS、正解との一致率 |
+| [強化学習AI（AlphaZero型）](docs/alphazero.md) | 自己対戦だけで強くなる AI。ネットワーク・MCTS（PUCT）・自己対戦・学習の仕組み、C++ 版の MCTS、正解との一致率、ブラウザで動かすための C++ の推論 |
 
 **技術の解説**
 
@@ -134,7 +134,7 @@ cd web/frontend; $env:VITE_PERFECT_DATA_URL = "http://localhost:8788/"; npm run 
 
 ```
 core/            C++ コア（局面・合法手・評価関数・探索・後退解析。京都将棋は kyoto/）
-  include/rl/    AlphaZero型の MCTS（動物将棋・京都将棋で共通）
+  include/rl/    AlphaZero型の MCTS（動物将棋・京都将棋で共通）と、学習したネットの推論
   bindings/      Python 用（pybind11）
   wasm/          ブラウザ用（Emscripten）
   tests/         C++ のテスト
@@ -142,6 +142,7 @@ python/dobutsu/  AI（agents/）、AI同士の対局（arena）、表の変換�
   kyoto/         京都将棋の AI
   rl/            強化学習（局面の入力・ネットワーク・MCTS・自己対戦と学習・評価）
 web/frontend/    画面（React + TypeScript + Vite）
+models/          学習した強化学習AIの重み（ブラウザ版・ローカル版で使う）
 tests/           Python のテスト
 tools/           計測用スクリプト、手元確認用のサーバー
 results/         計測結果・解析ログ

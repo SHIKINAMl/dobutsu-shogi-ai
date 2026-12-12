@@ -15,6 +15,7 @@
 - [評価：正解とどれだけ一致するか](#評価正解とどれだけ一致するか)
 - [結果](#結果)
 - [C++ 版の MCTS](#c-版の-mcts)
+- [ブラウザで動かす](#ブラウザで動かす)
 - [ファイルと使い方](#ファイルと使い方)
 
 ---
@@ -430,6 +431,110 @@ C++ の「訪問のたびに足す」合計と最後の桁がずれ、同点に�
 
 ---
 
+## ブラウザで動かす
+
+学習した AI は、[ブラウザ版](https://shikinaml.github.io/dobutsu-shogi-ai/)とローカル版の両方で対戦相手に選べます（「AlphaZero型（強化学習）」）。
+学習には PyTorch と GPU を使いますが、**対局で使うときは PyTorch も GPU も使いません**。
+ネットの計算（推論）を C++ で書き直し、MCTS と一緒に WebAssembly にしています。
+
+```mermaid
+flowchart LR
+    PT["学習したネット<br/>ckpt_0300.pt（PyTorch）"] -->|"python -m dobutsu.rl.export<br/>BatchNorm を畳み込みに吸収・float16"| BIN["models/alphazero_dobutsu.bin<br/>約1MB"]
+    BIN --> PY["ローカル版<br/>dobutsu._core.AZNet（pybind11）"]
+    BIN --> WASM["ブラウザ版<br/>az_load / az_think（WebAssembly）"]
+    NET["core/include/rl/net.hpp<br/>推論"] --> PY
+    NET --> WASM
+    MCTS["core/include/rl/mcts.hpp<br/>MCTS"] --> PY
+    MCTS --> WASM
+```
+
+### なぜ推論を自分で書いたか
+
+ブラウザでニューラルネットを動かすには、ONNX Runtime Web や TensorFlow.js のようなライブラリを使う方法もあります。
+ただ、これらのライブラリは本体だけで数MBあり、MCTS は別に JavaScript か WebAssembly で書く必要があります。
+MCTS が1回読むたびに、JavaScript とライブラリの間でデータの受け渡しも起きます。
+
+このネットは「畳み込み・ReLU・全結合・tanh」だけでできた小さなもの（約53万パラメータ）なので、C++ で300行ほどで書けます。
+すでにある WebAssembly（ルールエンジン・探索AI）に足せば、MCTS も学習のときと同じ C++（[mcts.hpp](../core/include/rl/mcts.hpp)）をそのまま使えます。
+増えるのは、重みのファイル（約1MB）と少しのコードだけです。
+
+### BatchNorm を畳み込みに吸収する
+
+学習のときの BatchNorm は、バッチの平均と分散で値をそろえます。
+対局で使うとき（推論）は、学習中に集めた平均 μ と分散 σ² を固定して使うので、ただの1次式になります。
+
+```
+BatchNorm(x) = γ · (x − μ) / √(σ² + ε) + β
+```
+
+直前の畳み込みも1次式（y = w·x）なので、2つをまとめて1つの畳み込みにできます。出力チャンネルごとに
+
+```
+s  = γ / √(σ² + ε)
+w' = w · s
+b' = β − μ · s
+```
+
+とすれば、`BatchNorm(畳み込み(x)) = w'·x + b'` です。
+書き出し（[export.py](../python/dobutsu/rl/export.py)）でこの計算をしておくので、C++ 側には BatchNorm の計算がありません。
+計算が減るうえ、C++ の実装を「バイアスつきの畳み込み」だけにできます。
+
+### 重みのファイル
+
+重みは float16（半精度、1つ2バイト）で保存しています。float32 なら約2.1MB、float16 なら約1.05MB です。
+読み込むときに float32 に戻して計算します。
+
+| 部分 | 中身 |
+|---|---|
+| 先頭 | `DAZ1`（4バイト）、形の情報（int32 × 11：精度、ゲーム、入力の枚数、盤の大きさ、手の数、チャンネル数、ブロック数など） |
+| 本体 | 入口の畳み込み、残差ブロックごとに畳み込み2つ、方策ヘッド（1×1 畳み込み・全結合）、価値ヘッド（1×1 畳み込み・全結合2つ）の順に、重みとバイアス |
+
+形の情報がファイルに入っているので、ネットの大きさを変えて学習し直しても、C++ 側を変えずに読めます。
+
+### C++ の推論
+
+[net.hpp](../core/include/rl/net.hpp) は、1局面ずつ次の順に計算します。
+並びは PyTorch と同じ「チャンネル × 行 × 列」なので、全結合の前に平らにする（flatten）ときも並べ替えが要りません。
+
+1. 入口：3×3 の畳み込み（16枚 → 64チャンネル）＋ReLU
+2. 残差ブロック × 6：3×3 の畳み込み＋ReLU、3×3 の畳み込み、入力を足して ReLU
+3. 方策ヘッド：1×1 の畳み込み（32チャンネル）＋ReLU → 全結合（384 → 180）
+4. 価値ヘッド：1×1 の畳み込み（4チャンネル）＋ReLU → 全結合（48 → 64）＋ReLU → 全結合（64 → 1）→ tanh
+
+3×3 の畳み込みは、入力を「(入力チャンネル, 縦のずれ, 横のずれ) × マス」の表に並べ替えてから（im2col と呼ばれる方法）、
+出力チャンネルごとに「重み × 表の1行」を12マスぶんの配列に足し込みます。
+いちばん内側のループが「12マスへの同じ積和」になるので、コンパイラが SIMD 命令（複数の数を1命令で計算する）に置き換えやすくなります。
+WebAssembly は `-msimd128`（WebAssembly の128ビット SIMD）でビルドしています。
+
+1局面の計算は約550万回の積和です（ほとんどが残差ブロックの3×3 の畳み込み12回）。手元の CPU（1スレッド）では1局面約1.5ms で、200回読むと約0.3秒でした。
+
+### 正しく動くかの確かめ方
+
+PyTorch のネットと C++ のネットに同じ300局面を入れて、出力を比べました（学習済みの v2 のネット）。
+
+| 重みの精度 | 方策の値の最大の差 | 価値の最大の差 | 方策がいちばん高い手 |
+|---|---:|---:|---:|
+| float32 | 0.00003 | 0.0000014 | 300局面すべて一致 |
+| float16 | 0.022 | 0.0026 | 300局面すべて一致 |
+
+テスト（[tests/test_az_export.py](../tests/test_az_export.py)）では、BatchNorm の平均と分散を初期値から動かした小さなネットでも一致することを確かめ、BatchNorm の吸収が正しいことを見ています。
+また、読む回数が1回なら「合法手のうち方策がいちばん高い手」を選ぶことも確かめています。
+
+C++ だけで動かした AI（128回読む）を AlphaBeta（深さ8）と20局対戦させると **15勝5敗** で、
+PyTorch で動かしたとき（40局で35勝5敗、[対局](#対局)）と、局数の少なさを考えれば同じくらいの強さです。
+
+### ブラウザでの流れ
+
+1. AlphaZero型を選んだ対局で初めて AI の番になったとき、AI の思考用の Web Worker が重みのファイル（約1MB）を読み込み、`az_load` に渡します（2回目からは読み込み済みのものを使う）
+2. `az_think(開始局面, 指し手の列, 読む回数)` で、MCTS が指定の回数だけ読み、いちばん多く読んだ手を返します。千日手の判定のため、それまでの局面も MCTS に渡します
+3. 画面には、選んだ手、読んだ回数、形勢（root の平均価値 × 1000。手番側から見て +1000 が勝ち、−1000 が負け）を表示します
+
+重みのファイルは Vite が `?url` で読み込み、ビルドのときにサイトへコピーします。
+ファイルの中身が変わると名前（ハッシュ）も変わるので、ブラウザに古いファイルが残ることもありません。
+読む回数は1〜1600回で選べます（既定は200回）。多いほど強くなり、時間もかかります。
+
+---
+
 ## ファイルと使い方
 
 | ファイル | 中身 |
@@ -443,6 +548,11 @@ C++ の「訪問のたびに足す」合計と最後の桁がずれ、同点に�
 | [python/dobutsu/rl/alphazero.py](../python/dobutsu/rl/alphazero.py) | 自己対戦・リプレイバッファ・学習・評価のループ |
 | [python/dobutsu/rl/evaluate.py](../python/dobutsu/rl/evaluate.py) | 完全解析との比較 |
 | [python/dobutsu/rl/agent.py](../python/dobutsu/rl/agent.py) | 学習したネットで指す AI（`select_move(game)`） |
+| [python/dobutsu/rl/export.py](../python/dobutsu/rl/export.py) | 学習したネットを C++ の推論用の重みファイルに書き出す（BatchNorm の吸収・float16） |
+| [core/include/rl/net.hpp](../core/include/rl/net.hpp) | C++ によるネットの推論（PyTorch 不要） |
+| [core/include/rl/az_player.hpp](../core/include/rl/az_player.hpp) | C++ のネットと MCTS で1手を選ぶ（ブラウザ版・ローカル版で使う） |
+| [python/dobutsu/agents/alphazero.py](../python/dobutsu/agents/alphazero.py) | ローカル版の画面で使う AI（`alphazero`。PyTorch 不要） |
+| [models/alphazero_dobutsu.bin](../models/alphazero_dobutsu.bin) | 対局で使う重み（dobutsu_v2 の 300反復目） |
 
 ```powershell
 uv sync --group rl                                                    # GPU 版の PyTorch を入れる
@@ -480,6 +590,19 @@ from dobutsu.rl.agent import AlphaZeroAgent
 m = run_match(lambda: AlphaZeroAgent("runs/alphazero/dobutsu_v1/latest.pt", simulations=200),
               parse_agent_spec("alphabeta:depth=6"), 50)
 print(m.summary())
+```
+
+学習したネットをブラウザ版・ローカル版で使うには、重みのファイルに書き出します（[ブラウザで動かす](#ブラウザで動かす)）。
+
+```powershell
+uv run python -m dobutsu.rl.export runs/alphazero/dobutsu_v2/ckpt_0300.pt models/alphazero_dobutsu.bin
+```
+
+書き出した重みは、PyTorch なしでも使えます。
+
+```python
+from dobutsu.agents import create_agent
+ai = create_agent("alphazero", simulations=200)   # models/alphazero_dobutsu.bin を読む
 ```
 
 ## 参考文献

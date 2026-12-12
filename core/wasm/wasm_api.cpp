@@ -5,7 +5,9 @@
 // 結果はすべて JSON 文字列で返す。画面側の型は web/frontend/src/types.ts と同じ形。
 #include <emscripten/bind.h>
 
+#include <chrono>
 #include <cstdio>
+#include <memory>
 #include <random>
 #include <sstream>
 #include <string>
@@ -19,6 +21,8 @@
 #include "kyoto/game.hpp"
 #include "kyoto/position.hpp"
 #include "kyoto/search.hpp"
+#include "rl/az_player.hpp"
+#include "rl/net.hpp"
 
 using namespace dobutsu;
 
@@ -329,6 +333,46 @@ std::string position_keys(const std::string& start, const std::string& moves) {
 
 void seed(unsigned s) { rng().seed(s); }
 
+// ---------------- 強化学習AI（AlphaZero型） ----------------
+// 学習したネットの重み（models/alphazero_dobutsu.bin）を JavaScript が読み込んで az_load に渡し、
+// az_think で「ネット＋MCTS」で1手を選ぶ。推論も MCTS も C++（core/include/rl/）。
+
+std::unique_ptr<rl::PolicyValueNet>& az_net() {
+  static std::unique_ptr<rl::PolicyValueNet> net;
+  return net;
+}
+
+/** 重みファイルの中身（JavaScript の Uint8Array をそのまま渡す）を読み込む。{ok} か {error} */
+std::string az_load(const std::string& bytes) {
+  try {
+    auto net = std::make_unique<rl::PolicyValueNet>(rl::PolicyValueNet::from_bytes(bytes.data(), bytes.size()));
+    if (net->shape().game != 0) return "{\"error\":\"not a dobutsu shogi network\"}";
+    az_net() = std::move(net);
+    return "{\"ok\":true}";
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
+/** 学習したネットと MCTS で simulations 回読んで1手を選ぶ。think と同じ形の JSON（score は root の価値×1000） */
+std::string az_think(const std::string& start, const std::string& moves, int simulations) {
+  try {
+    if (!az_net()) return "{\"error\":\"network is not loaded\"}";
+    const Game g = make_game(start, moves);
+    if (g.is_over()) return "{\"error\":\"no legal move\"}";
+    const auto t0 = std::chrono::steady_clock::now();
+    const rl::AZMove<rl::DobutsuTraits> r =
+        rl::az_search<rl::DobutsuTraits>(*az_net(), g.position(), g.keys(), simulations, rng()());
+    const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::ostringstream o;
+    o << "{\"move\":" << q(r.move.to_string()) << ",\"score\":" << int(std::lround(r.q * 1000))
+      << ",\"depth\":null,\"nodes\":" << r.visits << ",\"seconds\":" << sec << ",\"pv\":" << moves_json(r.pv) << "}";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
 // ---------------- 京都将棋 ----------------
 // 動物将棋の関数と同じ形の JSON を返す（画面側は同じ型で扱う）
 
@@ -496,6 +540,8 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("position_keys", &position_keys);
   emscripten::function("greedy_scores", &greedy_scores);
   emscripten::function("seed", &seed);
+  emscripten::function("az_load", &az_load);
+  emscripten::function("az_think", &az_think);
   emscripten::function("kyoto_state", &kyoto_state);
   emscripten::function("kyoto_think", &kyoto_think);
   emscripten::function("kyoto_analyze", &kyoto_analyze);

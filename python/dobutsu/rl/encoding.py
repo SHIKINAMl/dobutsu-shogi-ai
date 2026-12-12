@@ -122,6 +122,30 @@ def action_to_move(spec: GameSpec, pos: Any, action: int) -> Any:
     return spec.move_cls.from_id(a)
 
 
+def legal_actions(spec: GameSpec, pos: Any) -> tuple[list[Any], np.ndarray]:
+    """合法手と、それぞれの行動番号（手番側から見た向き）。"""
+    moves = pos.legal_moves()
+    return moves, np.array([move_to_action(spec, pos, m) for m in moves], dtype=np.int64)
+
+
+def mirror_action_perm(spec: GameSpec) -> np.ndarray:
+    """盤を左右反転したときの行動番号の対応表。perm[a] が反転後の番号。
+
+    ルールは左右対称なので、反転した局面の入力は obs[..., ::-1]、方策は policy[perm] の位置に移る
+    （new_policy[perm] = policy）。学習データを2倍に増やすのに使う。
+    """
+    s, c = spec.squares, spec.cols
+
+    def mirror_sq(sq: int) -> int:
+        return (sq // c) * c + (c - 1 - sq % c)
+
+    perm = np.empty(spec.num_actions, dtype=np.int64)
+    for a in range(spec.num_actions):
+        frm, to = divmod(a, s)
+        perm[a] = (mirror_sq(frm) if frm < s else frm) * s + mirror_sq(to)
+    return perm
+
+
 def legal_mask(spec: GameSpec, pos: Any) -> np.ndarray:
     """合法手に当たる行動番号だけ True の配列（長さ num_actions）。"""
     mask = np.zeros(spec.num_actions, dtype=bool)

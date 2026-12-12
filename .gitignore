@@ -7,6 +7,8 @@ __pycache__/
 .pytest_cache/
 # 完全解析の表など、生成される大きなデータ
 data/
+# 強化学習の結果（ネットの重み・学習曲線）
+runs/
 # Visual Studio
 .vs/
 *.user

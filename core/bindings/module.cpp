@@ -14,6 +14,7 @@
 #include "kyoto/game.hpp"
 #include "kyoto/position.hpp"
 #include "kyoto/search.hpp"
+#include "rl_bindings.hpp"
 
 namespace py = pybind11;
 using namespace dobutsu;
@@ -436,5 +437,10 @@ PYBIND11_MODULE(_core, m) {
       "start から到達できる全局面を解き、(PerfectTable, SolveStats) を返す");
   m.def("unmoves", &unmoves, py::arg("position"));
 
-  bind_kyoto(m.def_submodule("kyoto", "Kyoto Shogi core engine (C++)"));
+  py::module_ k = m.def_submodule("kyoto", "Kyoto Shogi core engine (C++)");
+  bind_kyoto(k);
+
+  // ---- 強化学習（AlphaZero型の MCTS と、ネットの入力の作成）----
+  rl_bind::bind_rl<rl::DobutsuTraits>(m);
+  rl_bind::bind_rl<rl::KyotoTraits>(k);
 }

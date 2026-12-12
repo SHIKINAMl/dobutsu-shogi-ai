@@ -24,6 +24,19 @@ dev = [
     "numpy>=2",
     "pytest>=8",
 ]
+# 強化学習（GPU のある PC 用）：uv sync --group rl
+rl = [
+    "numpy>=2",
+    "torch>=2.9",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cuda" }
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"

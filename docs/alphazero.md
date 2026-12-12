@@ -427,6 +427,7 @@ uv run python -m dobutsu.rl.alphazero --game kyoto --name kyoto_v1 --iterations 
 
 200反復目のほうが強かったので、これをブラウザ版・ローカル版で使う重み（`models/alphazero_kyoto.bin`）にしました。
 深さ6の AlphaBeta とはほぼ互角（40局で19勝21敗）で、まだ勝ち越せていません。
+その後、深さ4・6・8と100局ずつ指させて Elo で測り直した結果は [強さの測り方](strength.md) にあります（200反復目は深さ6とほぼ同じ点数）。
 1手の時間は、200回読んで平均約0.4秒です（CPU 1スレッド、C++ の推論）。
 
 対局には、動物将棋・京都将棋のどちらでも使える [python/dobutsu/rl/match.py](../python/dobutsu/rl/match.py) を使います。
@@ -625,6 +626,7 @@ PyTorch で動かしたとき（40局で35勝5敗、[対局](#対局)）と、�
 | [models/alphazero_dobutsu.bin](../models/alphazero_dobutsu.bin) | 動物将棋の対局で使う重み（dobutsu_v2 の 300反復目） |
 | [models/alphazero_kyoto.bin](../models/alphazero_kyoto.bin) | 京都将棋の対局で使う重み（kyoto_v1 の 200反復目） |
 | [python/dobutsu/rl/match.py](../python/dobutsu/rl/match.py) | 動物将棋・京都将棋で共通の対局（学習中の強さの記録にも使う） |
+| [python/dobutsu/rl/gauntlet.py](../python/dobutsu/rl/gauntlet.py) | 決まった相手との100局・Elo・負けた対局の調べ直し（[強さの測り方](strength.md)） |
 | [tools/plot_alphazero.py](../tools/plot_alphazero.py) | 学習曲線の図を作る |
 
 ```powershell

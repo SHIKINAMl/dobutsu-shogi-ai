@@ -123,11 +123,11 @@ void bind_rl(py::module_ m) {
       .def("node_count", &M::node_count, py::arg("tree"));
 
   m.def("az_search", [](const rl::PolicyValueNet& net, const Position& pos, const std::vector<uint64_t>& history,
-                        int simulations, uint64_t seed) {
+                        int simulations, uint64_t seed, double time_limit) {
         rl::AZMove<G> r;
         {
           py::gil_scoped_release release;
-          r = rl::az_search<G>(net, pos, history, simulations, seed);
+          r = rl::az_search<G>(net, pos, history, simulations, seed, time_limit);
         }
         py::dict d;
         d["move"] = r.move;
@@ -137,8 +137,8 @@ void bind_rl(py::module_ m) {
         d["pv"] = r.pv;
         return d;
       }, py::arg("net"), py::arg("position"), py::arg("history") = std::vector<uint64_t>{},
-      py::arg("simulations") = 200, py::arg("seed") = 0,
-      "学習したネット（C++ の推論）と MCTS で1手を選ぶ。{move, q, visits, visit_share, pv}");
+      py::arg("simulations") = 200, py::arg("seed") = 0, py::arg("time_limit") = 0.0,
+      "学習したネット（C++ の推論）と MCTS で1手を選ぶ。time_limit（秒）が正なら時間で打ち切る。{move, q, visits, visit_share, pv}");
 }
 
 // 学習したネットの推論（C++）。ゲームによらないので、1回だけ公開する

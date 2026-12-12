@@ -2,6 +2,7 @@
 // ブラウザ版（WebAssembly）とローカル版のサーバーで、AlphaZero型のAIとして使う。
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <stdexcept>
 #include <vector>
@@ -23,9 +24,11 @@ struct AZMove {
 // 局面 pos で simulations 回読み、最も多く読んだ手を返す（ノイズなし・温度 0）。
 // history は開始局面から pos までの局面キー（pos を含む）。千日手の判定に使う。
 // simulations が 1 なら、読まずにネットの方策がいちばん高い手を選ぶ。
+// time_limit（秒）が正なら、その時間を過ぎたところで読むのをやめる（simulations は上限になる）。
+// 1回の読みが終わるごとに時間を見るので、木の数値はいつも読み終わった状態で止まる。
 template <class G>
 AZMove<G> az_search(const PolicyValueNet& net, const typename G::Position& pos, const std::vector<uint64_t>& history,
-                    int simulations, uint64_t seed = 0) {
+                    int simulations, uint64_t seed = 0, double time_limit = 0.0) {
   const NetShape& s = net.shape();
   if (s.num_actions != G::kNumActions || s.planes * s.cells() != obs_size<G>())
     throw std::invalid_argument("the network was trained for a different game");
@@ -34,6 +37,8 @@ AZMove<G> az_search(const PolicyValueNet& net, const typename G::Position& pos, 
   m.set_root(0, pos, history);
   m.begin({0}, std::max(1, simulations), false);
   std::vector<float> obs, logits, values;
+  using clock = std::chrono::steady_clock;
+  const auto t0 = clock::now();
   while (m.has_active()) {
     const int n = m.gather(obs);
     if (n == 0) continue;
@@ -41,6 +46,9 @@ AZMove<G> az_search(const PolicyValueNet& net, const typename G::Position& pos, 
     values.resize(n);
     net.forward_batch(obs.data(), n, logits.data(), values.data());
     m.scatter(logits.data(), values.data());
+    if (time_limit > 0 && m.root(0).expanded &&
+        std::chrono::duration<double>(clock::now() - t0).count() >= time_limit)
+      break;
   }
   m.take_finished();
   if (!m.root(0).expanded) {  // root が終局（ここには来ないはず）

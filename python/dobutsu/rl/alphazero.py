@@ -10,7 +10,7 @@
      - 指した後の局面の部分木を、次の手の探索に使い回す
   2. 局面・訪問回数の割合（方策の目標）・最終的な勝敗（価値の目標）をリプレイバッファへ
   3. バッファから取り出して学習（半分は盤を左右反転して、データを増やす）
-  4. 完全解析との一致率を測り、metrics.csv に1行足す。ネットを保存する
+  4. 完全解析との一致率を測り（動物将棋のみ）、ときどき探索AIと対局して、metrics.csv に1行足す。ネットを保存する
 
 結果は <out>/<name>/ に保存する：config.json、metrics.csv、latest.pt、ckpt_XXXX.pt
 """
@@ -295,12 +295,13 @@ def run(cfg: TrainConfig, out: Path, resume: bool) -> None:
         save_checkpoint(out / "latest.pt", net, optimizer=opt.state_dict(), iteration=it)
         if cfg.ckpt_every and it % cfg.ckpt_every == 0:
             save_checkpoint(out / f"ckpt_{it:04d}.pt", net, iteration=it)
-        if cfg.match_every and it % cfg.match_every == 0 and cfg.game == "dobutsu":
-            from ..arena import parse_agent_spec, run_match
+        if cfg.match_every and it % cfg.match_every == 0:
             from .agent import AlphaZeroAgent
-            m = run_match(lambda: AlphaZeroAgent(out / "latest.pt", cfg.simulations),
-                          parse_agent_spec(cfg.match_opponent), cfg.match_games, seed=it)
-            row.update(match_score=round(m.a_score, 3), match=f"{m.a_wins}-{m.b_wins}-{m.draws}")
+            from .match import make_agent, play_match
+            m = play_match(cfg.game, lambda: AlphaZeroAgent(out / "latest.pt", cfg.simulations),
+                           make_agent(cfg.game, cfg.match_opponent), cfg.match_games, seed=it,
+                           max_plies=cfg.max_plies)
+            row.update(match_score=round(m.a_score, 3), match=str(m))
         row["eval_sec"] = round(time.perf_counter() - t2, 1)
 
         print("  ".join(f"{k}={v:.4f}" if isinstance(v, float) else f"{k}={v}" for k, v in row.items()), flush=True)

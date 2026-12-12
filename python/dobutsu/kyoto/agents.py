@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import random
+from functools import partial
 from typing import Any
 
 from ..agents import AgentSpec, ParamSpec
+from ..agents.alphazero import AlphaZeroNetAgent, model_available
 from ..agents.base import Agent, MoveInfo
 from . import MATE, Game, Move, Searcher, SearchOptions, evaluate
 
@@ -107,11 +109,12 @@ class AlphaBetaAgent(_SearchAgent):
         return f"alphabeta({self.time_limit:g}s)" if self.time_limit else f"alphabeta(d{self.depth})"
 
 
-AGENTS: dict[str, type[Agent]] = {
+AGENTS: dict[str, Any] = {  # 種類の名前 → AI を作る関数（クラス）
     "random": RandomAgent,
     "greedy": GreedyAgent,
     "minimax": MinimaxAgent,
     "alphabeta": AlphaBetaAgent,
+    "alphazero": partial(AlphaZeroNetAgent, game="kyoto"),  # 強化学習で学習したネット（models/alphazero_kyoto.bin）
 }
 
 AGENT_SPECS: list[AgentSpec] = [
@@ -123,6 +126,13 @@ AGENT_SPECS: list[AgentSpec] = [
               [ParamSpec("depth", "読む深さ", "int", 4, 1, 8, 1),
                ParamSpec("time_limit", "1手の時間（秒）", "float", 0.0, 0.0, 5.0, 0.1)]),
 ]
+
+# 強化学習AI（学習したネットの重みファイルがあるときだけ）
+if model_available("kyoto"):
+    AGENT_SPECS.append(AgentSpec(
+        "alphazero", "AlphaZero型（強化学習）",
+        "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い。",
+        [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1)]))
 
 
 def create_agent(kind: str, **params: Any) -> Agent:

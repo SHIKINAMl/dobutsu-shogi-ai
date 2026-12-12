@@ -107,14 +107,14 @@ C++ コアを Emscripten で WebAssembly にしています（[core/wasm/wasm_ap
 
 - Web Worker を2つ使います。1つは AI の思考用、もう1つは状態の計算と解析用です。AI が考えている間も、画面と解析は止まりません
 - 完全解析の表は、圧縮版から必要な区画だけを読みます（[解析表の圧縮とWeb公開](compression.md)）
-- 強化学習AIは、学習したネットの重み（[models/alphazero_dobutsu.bin](../models/alphazero_dobutsu.bin)、約1MB）を初めて使うときに読み込み、C++ の推論（[core/include/rl/net.hpp](../core/include/rl/net.hpp)）と MCTS で手を選びます（[強化学習AI：ブラウザで動かす](alphazero.md#ブラウザで動かす)）
+- 強化学習AIは、学習したネットの重み（動物将棋は [models/alphazero_dobutsu.bin](../models/alphazero_dobutsu.bin) 約1MB、京都将棋は [models/alphazero_kyoto.bin](../models/alphazero_kyoto.bin) 約2.2MB）を初めて使うときに読み込み、C++ の推論（[core/include/rl/net.hpp](../core/include/rl/net.hpp)）と MCTS で手を選びます（[強化学習AI：ブラウザで動かす](alphazero.md#ブラウザで動かす)）
 
 ## テストと CI
 
 | 対象 | 内容 |
 |---|---|
 | C++（[core/tests/](../core/tests/)） | 動物将棋 9,889チェック・京都将棋 71チェック。合法手の数を素朴な実装と照合する perft、局面キー、千日手、探索、後退解析など |
-| Python（[tests/](../tests/)） | 80件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式、京都将棋、強化学習の部品（C++ の MCTS が Python の参照実装と一致すること、C++ の推論が PyTorch と一致することを含む） |
+| Python（[tests/](../tests/)） | 89件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式、京都将棋、強化学習の部品（C++ の MCTS が Python の参照実装と一致すること、C++ の推論が PyTorch と一致することを含む） |
 | ブラウザ版 | 手元のプレビューと公開ページで、Perfect 同士が78手で後手勝ちになることを確認 |
 
 GitHub Actions（[.github/workflows/pages.yml](../.github/workflows/pages.yml)）は、main への push で次を行います。

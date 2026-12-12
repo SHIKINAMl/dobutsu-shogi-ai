@@ -26,7 +26,7 @@ flowchart TB
 
   subgraph LOCAL["ローカル版"]
     API["FastAPI サーバー web/<br/>対局の進行・解析"]
-    PY["Python python/dobutsu<br/>agents/・kyoto/：AI<br/>perfect：解析表を引く<br/>arena：AI同士の対局<br/>rl/：強化学習の下準備"]
+    PY["Python python/dobutsu<br/>agents/・kyoto/：AI<br/>perfect：解析表を引く<br/>arena：AI同士の対局<br/>rl/：強化学習"]
   end
 
   subgraph BROWSER["ブラウザ版（GitHub Pages）"]

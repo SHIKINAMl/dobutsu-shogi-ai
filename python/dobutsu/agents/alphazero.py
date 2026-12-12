@@ -1,18 +1,25 @@
 """強化学習（AlphaZero型）で学習したネット＋MCTS で指すAI。PyTorch は要らない。
 
-ネットの推論も MCTS も C++（core/include/rl/）で動く。重みは models/alphazero_dobutsu.bin
+ネットの推論も MCTS も C++（core/include/rl/）で動く。重みは models/alphazero_<game>.bin
 （python -m dobutsu.rl.export で、学習したチェックポイントから書き出したもの）。ブラウザ版と同じファイル・同じ計算。
+動物将棋・京都将棋のどちらでも使える（重みのファイルに、どちらのゲーム用かが書いてある）。
 """
 
 from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
-from .. import Game, Move, _core
+from .. import _core
 from .base import Agent, MoveInfo
 
-MODEL_PATH = Path(__file__).resolve().parents[3] / "models" / "alphazero_dobutsu.bin"
+MODELS_DIR = Path(__file__).resolve().parents[3] / "models"
+MODEL_PATH = MODELS_DIR / "alphazero_dobutsu.bin"
+
+
+def model_path(game: str = "dobutsu") -> Path:
+    return MODELS_DIR / f"alphazero_{game}.bin"
 
 
 @lru_cache(maxsize=4)
@@ -20,27 +27,31 @@ def load_net(path: str) -> _core.AZNet:
     return _core.AZNet(Path(path).read_bytes())
 
 
-def model_available(path: Path = MODEL_PATH) -> bool:
-    return path.is_file()
+def model_available(game: str = "dobutsu") -> bool:
+    return model_path(game).is_file()
 
 
 class AlphaZeroNetAgent(Agent):
     kind = "alphazero"
 
-    def __init__(self, simulations: int = 200, model: str | Path | None = None, seed: int = 0) -> None:
+    def __init__(self, simulations: int = 200, model: str | Path | None = None, seed: int = 0,
+                 game: str = "dobutsu") -> None:
         super().__init__()
         self.simulations = max(1, int(simulations))
-        self.model = Path(model) if model else MODEL_PATH
+        self.model = Path(model) if model else model_path(game)
         if not self.model.is_file():
             raise FileNotFoundError(f"学習したネットがありません: {self.model}")
         self.net = load_net(str(self.model))
+        if self.net.game != game:
+            raise ValueError(f"{self.model} は {self.net.game} 用のネットです（{game} では使えません）")
+        self._search = _core.kyoto.az_search if game == "kyoto" else _core.az_search
         self.seed = seed
 
     @property
     def name(self) -> str:
         return f"alphazero(sims={self.simulations})"
 
-    def select_move(self, game: Game) -> Move:
-        r = _core.az_search(self.net, game.position, list(game.keys), self.simulations, self.seed)
+    def select_move(self, game: Any) -> Any:
+        r = self._search(self.net, game.position, list(game.keys), self.simulations, self.seed)
         self.last_info = MoveInfo(score=int(round(r["q"] * 1000)), nodes=int(r["visits"]), pv=[str(m) for m in r["pv"]])
         return r["move"]

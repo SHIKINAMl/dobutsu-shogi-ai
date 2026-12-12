@@ -337,18 +337,21 @@ void seed(unsigned s) { rng().seed(s); }
 // 学習したネットの重み（models/alphazero_dobutsu.bin）を JavaScript が読み込んで az_load に渡し、
 // az_think で「ネット＋MCTS」で1手を選ぶ。推論も MCTS も C++（core/include/rl/）。
 
-std::unique_ptr<rl::PolicyValueNet>& az_net() {
-  static std::unique_ptr<rl::PolicyValueNet> net;
-  return net;
+// ゲームごと（0: 動物将棋、1: 京都将棋）の学習したネット
+std::unique_ptr<rl::PolicyValueNet>& az_net(int game = 0) {
+  static std::unique_ptr<rl::PolicyValueNet> nets[2];
+  return nets[game];
 }
 
-/** 重みファイルの中身（JavaScript の Uint8Array をそのまま渡す）を読み込む。{ok} か {error} */
+/** 重みファイルの中身（JavaScript の Uint8Array をそのまま渡す）を読み込む。どちらのゲーム用かはファイルに書いてある。
+ *  {ok, game: "dobutsu"/"kyoto"} か {error} */
 std::string az_load(const std::string& bytes) {
   try {
     auto net = std::make_unique<rl::PolicyValueNet>(rl::PolicyValueNet::from_bytes(bytes.data(), bytes.size()));
-    if (net->shape().game != 0) return "{\"error\":\"not a dobutsu shogi network\"}";
-    az_net() = std::move(net);
-    return "{\"ok\":true}";
+    const int game = net->shape().game;
+    if (game != 0 && game != 1) return "{\"error\":\"unknown game in weight file\"}";
+    az_net(game) = std::move(net);
+    return std::string("{\"ok\":true,\"game\":") + (game == 0 ? "\"dobutsu\"" : "\"kyoto\"") + "}";
   } catch (const std::exception& e) {
     return error_json(e);
   }
@@ -529,6 +532,26 @@ std::string kyoto_analyze(const std::string& start, const std::string& moves, in
   }
 }
 
+/** 京都将棋の強化学習AI（az_think と同じ形の JSON） */
+std::string kyoto_az_think(const std::string& start, const std::string& moves, int simulations) {
+  try {
+    if (!az_net(1)) return "{\"error\":\"network is not loaded\"}";
+    const kyoto::Game g = kyoto_game(start, moves);
+    if (g.is_over()) return "{\"error\":\"no legal move\"}";
+    const auto t0 = std::chrono::steady_clock::now();
+    const rl::AZMove<rl::KyotoTraits> r =
+        rl::az_search<rl::KyotoTraits>(*az_net(1), g.position(), g.keys(), simulations, rng()());
+    const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::ostringstream o;
+    o << "{\"move\":" << q(r.move.to_string()) << ",\"score\":" << int(std::lround(r.q * 1000))
+      << ",\"depth\":null,\"nodes\":" << r.visits << ",\"seconds\":" << sec
+      << ",\"pv\":" << kyoto_moves_json(r.pv) << "}";
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(dobutsu) {
@@ -545,4 +568,5 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("kyoto_state", &kyoto_state);
   emscripten::function("kyoto_think", &kyoto_think);
   emscripten::function("kyoto_analyze", &kyoto_analyze);
+  emscripten::function("kyoto_az_think", &kyoto_az_think);
 }

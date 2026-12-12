@@ -5,6 +5,7 @@
 ルールだけを教え、**自分自身との対局（自己対戦）だけで強くなる** AI を作りました。
 方式は、DeepMind の AlphaZero（2017年、囲碁・チェス・将棋）と同じ考え方を、小さなゲーム向けにしたものです。
 動物将棋は全局面の「正解」が分かっているので、学習した AI がどこまで正解に迫れたかを数字で測れます。
+同じ仕組みで[京都将棋](kyoto.md)も学習し、探索AI（AlphaBeta）に勝ち越すところまで来ました。
 
 - [考え方：探索と学習が互いを育てる](#考え方探索と学習が互いを育てる)
 - [局面と手をネットに渡す形](#局面と手をネットに渡す形)
@@ -14,6 +15,7 @@
 - [学習](#学習)
 - [評価：正解とどれだけ一致するか](#評価正解とどれだけ一致するか)
 - [結果](#結果)
+- [京都将棋で学習する](#京都将棋で学習する)
 - [C++ 版の MCTS](#c-版の-mcts)
 - [ブラウザで動かす](#ブラウザで動かす)
 - [ファイルと使い方](#ファイルと使い方)
@@ -380,6 +382,67 @@ v2 は 20勝したので、**自分が勝ちの側になった対局は1つ残�
 
 ---
 
+## 京都将棋で学習する
+
+同じ仕組み（ネットの形・MCTS・学習のループ）のまま、ゲームだけを京都将棋に変えて学習しました（`kyoto_v1`）。
+京都将棋は完全解析がないので、最善手との一致率では測れません。代わりに、**探索AI（AlphaBeta）と対局させた勝率**で強さを測ります。
+
+| | 動物将棋（dobutsu_v2） | 京都将棋（kyoto_v1） |
+|---|---|---|
+| 入力の形 / 行動の数 | 16 × 4 × 3 / 180 | 26 × 5 × 5 / 825 |
+| ネットの重みの数 | 約53万 | 約113万 |
+| 反復 | 300 | 200 |
+| 1局の平均手数（自己対戦・学習全体の平均） | 約34手 | 約45手 |
+| 自己対戦の速さ（学習全体の平均） | 約4,600局面/秒 | 約1,200局面/秒 |
+| かかった時間 | 約33分 | 約1時間20分 |
+| 強さの測り方 | 完全解析との一致率 | AlphaBeta との対局 |
+
+<sub>設定はどちらも 64ch × 6ブロック、1手128回読み、1反復512局。京都将棋は確率的に手を選ぶ手数を最初の20手とし、10反復ごとに AlphaBeta（深さ4）と20局指して記録した</sub>
+
+```powershell
+uv run python -m dobutsu.rl.alphazero --game kyoto --name kyoto_v1 --iterations 200 --temp-plies 20 --match-opponent alphabeta:depth=4
+```
+
+### 学習曲線
+
+![kyoto_v1 の学習曲線](img/alphazero_kyoto_curve.svg)
+
+<sub>図は `uv run python tools/plot_alphazero.py runs/alphazero/kyoto_v1/metrics.csv --out docs/img/alphazero_kyoto_curve.svg` で作る</sub>
+
+- **AlphaBeta（深さ4）に勝てるようになった**：最初の10反復目は 0勝20敗でしたが、70反復目に初めて勝ち越し、150反復目と200反復目は 16勝4敗でした
+- **20局ずつだと上下が大きい**：190反復目は 9勝11敗に下がっています。下の100局の対局で、学習の途中の点数は大まかな傾向を見るものと考えます
+- **自己対戦で先手が勝ち越すようになった**：最初は先手と後手の勝ちがほぼ半々でしたが、最後は先手が約65%勝っています。
+  京都将棋は先手必勝と示されている（[京都将棋](kyoto.md#ルール)）ので、学習した AI もその傾向を見つけたと考えられます
+- 損失は、方策が 3.87 → 1.07、価値が 0.79 → 0.52 に下がりました
+
+### 対局
+
+1手200回読みで、深さ4とは100局、深さ6とは40局対局しました（最初の2手はランダム。同じ序盤で先手・後手を入れ替えて2局ずつ）。
+
+| AlphaZero型 | 相手 | 勝ち | 負け | 引き分け | 得点 |
+|---|---|---:|---:|---:|---:|
+| kyoto_v1（150反復目） | AlphaBeta（深さ4） | 67 | 33 | 0 | 67% |
+| kyoto_v1（200反復目） | AlphaBeta（深さ4） | **73** | 27 | 0 | **73%** |
+| kyoto_v1（200反復目） | AlphaBeta（深さ6） | 19 | 21 | 0 | 47.5% |
+
+200反復目のほうが強かったので、これをブラウザ版・ローカル版で使う重み（`models/alphazero_kyoto.bin`）にしました。
+深さ6の AlphaBeta とはほぼ互角（40局で19勝21敗）で、まだ勝ち越せていません。
+1手の時間は、200回読んで平均約0.4秒です（CPU 1スレッド、C++ の推論）。
+
+対局には、動物将棋・京都将棋のどちらでも使える [python/dobutsu/rl/match.py](../python/dobutsu/rl/match.py) を使います。
+学習中の記録（10反復ごとの20局）も同じ関数です。
+
+```python
+from dobutsu.agents.alphazero import AlphaZeroNetAgent
+from dobutsu.rl.match import make_agent, play_match
+
+m = play_match("kyoto", lambda: AlphaZeroNetAgent(200, game="kyoto"),
+               make_agent("kyoto", "alphabeta:depth=4"), 100, seed=12345)
+print(m, m.a_score)   # 73-27-0 0.73
+```
+
+---
+
 ## C++ 版の MCTS
 
 ### なぜ C++ にしたか
@@ -433,15 +496,15 @@ C++ の「訪問のたびに足す」合計と最後の桁がずれ、同点に�
 
 ## ブラウザで動かす
 
-学習した AI は、[ブラウザ版](https://shikinaml.github.io/dobutsu-shogi-ai/)とローカル版の両方で対戦相手に選べます（「AlphaZero型（強化学習）」）。
+学習した AI は、[ブラウザ版](https://shikinaml.github.io/dobutsu-shogi-ai/)とローカル版の両方で、動物将棋・京都将棋とも対戦相手に選べます（「AlphaZero型（強化学習）」）。
 学習には PyTorch と GPU を使いますが、**対局で使うときは PyTorch も GPU も使いません**。
 ネットの計算（推論）を C++ で書き直し、MCTS と一緒に WebAssembly にしています。
 
 ```mermaid
 flowchart LR
-    PT["学習したネット<br/>ckpt_0300.pt（PyTorch）"] -->|"python -m dobutsu.rl.export<br/>BatchNorm を畳み込みに吸収・float16"| BIN["models/alphazero_dobutsu.bin<br/>約1MB"]
+    PT["学習したネット<br/>ckpt_0300.pt（PyTorch）"] -->|"python -m dobutsu.rl.export<br/>BatchNorm を畳み込みに吸収・float16"| BIN["models/alphazero_dobutsu.bin 約1MB<br/>models/alphazero_kyoto.bin 約2.2MB"]
     BIN --> PY["ローカル版<br/>dobutsu._core.AZNet（pybind11）"]
-    BIN --> WASM["ブラウザ版<br/>az_load / az_think（WebAssembly）"]
+    BIN --> WASM["ブラウザ版<br/>az_load / az_think / kyoto_az_think（WebAssembly）"]
     NET["core/include/rl/net.hpp<br/>推論"] --> PY
     NET --> WASM
     MCTS["core/include/rl/mcts.hpp<br/>MCTS"] --> PY
@@ -456,7 +519,7 @@ MCTS が1回読むたびに、JavaScript とライブラリの間でデータの
 
 このネットは「畳み込み・ReLU・全結合・tanh」だけでできた小さなもの（約53万パラメータ）なので、C++ で300行ほどで書けます。
 すでにある WebAssembly（ルールエンジン・探索AI）に足せば、MCTS も学習のときと同じ C++（[mcts.hpp](../core/include/rl/mcts.hpp)）をそのまま使えます。
-増えるのは、重みのファイル（約1MB）と少しのコードだけです。
+増えるのは、重みのファイル（動物将棋 約1MB、京都将棋 約2.2MB）と少しのコードだけです。
 
 ### BatchNorm を畳み込みに吸収する
 
@@ -532,8 +595,8 @@ PyTorch で動かしたとき（40局で35勝5敗、[対局](#対局)）と、�
 
 ### ブラウザでの流れ
 
-1. AlphaZero型を選んだ対局で初めて AI の番になったとき、AI の思考用の Web Worker が重みのファイル（約1MB）を読み込み、`az_load` に渡します（2回目からは読み込み済みのものを使う）
-2. `az_think(開始局面, 指し手の列, 読む回数)` で、MCTS が指定の回数だけ読み、いちばん多く読んだ手を返します。千日手の判定のため、それまでの局面も MCTS に渡します
+1. AlphaZero型を選んだ対局で初めて AI の番になったとき、AI の思考用の Web Worker が重みのファイルを読み込み、`az_load` に渡します（2回目からは読み込み済みのものを使う）。重みのファイルには動物将棋用か京都将棋用かが書いてあり、WebAssembly はゲームごとに1つずつネットを持ちます
+2. `az_think(開始局面, 指し手の列, 読む回数)`（京都将棋は `kyoto_az_think`）で、MCTS が指定の回数だけ読み、いちばん多く読んだ手を返します。千日手の判定のため、それまでの局面も MCTS に渡します
 3. 画面には、選んだ手、読んだ回数、形勢（root の平均価値 × 1000。手番側から見て +1000 が勝ち、−1000 が負け）を表示します
 
 重みのファイルは Vite が `?url` で読み込み、ビルドのときにサイトへコピーします。
@@ -559,7 +622,10 @@ PyTorch で動かしたとき（40局で35勝5敗、[対局](#対局)）と、�
 | [core/include/rl/net.hpp](../core/include/rl/net.hpp) | C++ によるネットの推論（PyTorch 不要） |
 | [core/include/rl/az_player.hpp](../core/include/rl/az_player.hpp) | C++ のネットと MCTS で1手を選ぶ（ブラウザ版・ローカル版で使う） |
 | [python/dobutsu/agents/alphazero.py](../python/dobutsu/agents/alphazero.py) | ローカル版の画面で使う AI（`alphazero`。PyTorch 不要） |
-| [models/alphazero_dobutsu.bin](../models/alphazero_dobutsu.bin) | 対局で使う重み（dobutsu_v2 の 300反復目） |
+| [models/alphazero_dobutsu.bin](../models/alphazero_dobutsu.bin) | 動物将棋の対局で使う重み（dobutsu_v2 の 300反復目） |
+| [models/alphazero_kyoto.bin](../models/alphazero_kyoto.bin) | 京都将棋の対局で使う重み（kyoto_v1 の 200反復目） |
+| [python/dobutsu/rl/match.py](../python/dobutsu/rl/match.py) | 動物将棋・京都将棋で共通の対局（学習中の強さの記録にも使う） |
+| [tools/plot_alphazero.py](../tools/plot_alphazero.py) | 学習曲線の図を作る |
 
 ```powershell
 uv sync --group rl                                                    # GPU 版の PyTorch を入れる
@@ -578,6 +644,8 @@ uv run python -m dobutsu.rl.alphazero --name dobutsu_v2 --iterations 200 --resum
 | `--buffer-size` | 300000 | リプレイバッファの大きさ |
 | `--batch` / `--lr` | 512 / 0.001 | 学習のバッチの大きさ / 学習率 |
 | `--channels` / `--blocks` | 64 / 6 | ネットの幅 / 残差ブロックの数 |
+| `--game` | dobutsu | 学習するゲーム（`dobutsu` / `kyoto`） |
+| `--match-every` / `--match-games` / `--match-opponent` | 10 / 20 / `alphabeta:depth=4` | 何反復ごとに、何局、どの AI と対局して強さを記録するか |
 
 結果は `runs/alphazero/<name>/` に保存されます（Git には入れない）。
 
@@ -610,6 +678,9 @@ uv run python -m dobutsu.rl.export runs/alphazero/dobutsu_v2/ckpt_0300.pt models
 ```python
 from dobutsu.agents import create_agent
 ai = create_agent("alphazero", simulations=200)   # models/alphazero_dobutsu.bin を読む
+
+from dobutsu.kyoto.agents import create_agent as create_kyoto_agent
+kyoto_ai = create_kyoto_agent("alphazero", simulations=200)   # models/alphazero_kyoto.bin を読む
 ```
 
 ## 参考文献

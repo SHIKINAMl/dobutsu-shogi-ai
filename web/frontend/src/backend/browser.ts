@@ -10,6 +10,7 @@ import { cmp, moveValue, type ChildInfo } from "./perfectRank";
 import { PERFECT_DATA_URL, childValues, decodeValue, describeOutcome, positionValue, selectPerfectDirect } from "./perfectDirect";
 // 強化学習AIの重み（python -m dobutsu.rl.export で書き出したもの）。ビルドでサイトにコピーされ、その URL が入る
 import azModelUrl from "../../../../models/alphazero_dobutsu.bin?url";
+import kyotoAzModelUrl from "../../../../models/alphazero_kyoto.bin?url";
 
 // 完全解析の表（サイトに置いた圧縮版）を使えるか
 const HAS_PERFECT = PERFECT_DATA_URL !== "";
@@ -19,7 +20,7 @@ export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean }
 // ---------- Worker の呼び出し ----------
 
 type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys" | "greedy_scores"
-  | "kyoto_state" | "kyoto_think" | "kyoto_analyze" | "az_think";
+  | "kyoto_state" | "kyoto_think" | "kyoto_analyze" | "az_think" | "kyoto_az_think";
 type Variant = "dobutsu" | "kyoto";
 
 class EngineWorker {
@@ -102,6 +103,12 @@ const KYOTO_AGENTS: AgentSpec[] = [
       { name: "depth", label: "読む深さ", type: "int", default: 4, min: 1, max: 8, step: 1 },
       { name: "time_limit", label: "1手の時間（秒）", type: "float", default: 0, min: 0, max: 5, step: 0.1 },
     ],
+    needs_perfect_table: false, available: true,
+  },
+  {
+    kind: "alphazero", label: "AlphaZero型（強化学習）",
+    description: "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い（そのぶん時間がかかる）。",
+    params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 }],
     needs_perfect_table: false, available: true,
   },
 ];
@@ -222,9 +229,11 @@ async function runAi(s: Session) {
           // 表にない局面（手加減AIがライオンを取らなかった後など）は、AlphaBeta に任せる
           r = await engine().ai.call<AiInfo & { move?: string; error?: string }>("think", s.start, moves, "alphabeta", 8, 0);
         }
-      } else if (s.variant === "dobutsu" && p.kind === "alphazero") {
+      } else if (p.kind === "alphazero") {
+        const kyoto = s.variant === "kyoto";
         r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
-          "az_think", azModelUrl, s.start, s.moves.join(" "), Number(p.params?.simulations ?? 200));
+          kyoto ? "kyoto_az_think" : "az_think", kyoto ? kyotoAzModelUrl : azModelUrl,
+          s.start, s.moves.join(" "), Number(p.params?.simulations ?? 200));
       } else {
         r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
           method(s.variant, "think"), s.start, s.moves.join(" "), p.kind ?? "", Number(p.params?.depth ?? 6), Number(p.params?.time_limit ?? 0));

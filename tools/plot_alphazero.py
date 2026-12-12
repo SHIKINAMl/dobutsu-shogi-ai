@@ -1,8 +1,10 @@
 """AlphaZero型の学習曲線の図（docs/img/alphazero_curve.svg）を作る。
 
     uv run python tools/plot_alphazero.py runs/alphazero/dobutsu_v1/metrics.csv
+    uv run python tools/plot_alphazero.py runs/alphazero/kyoto_v1/metrics.csv --out docs/img/alphazero_kyoto_curve.svg
 
-上：完全解析との一致（方策だけ・MCTS 128回）と、価値の符号の正しさ。下：自己対戦での後手の勝率。
+動物将棋：上は完全解析との一致（方策だけ・MCTS 128回）と価値の符号の正しさ、下は自己対戦での後手の勝率。
+京都将棋（完全解析との一致の列がないとき）：上は探索AIとの対局の得点、下は自己対戦での先手の勝率。
 """
 
 from __future__ import annotations
@@ -75,6 +77,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("metrics", type=Path)
     ap.add_argument("--out", type=Path, default=ROOT / "docs" / "img" / "alphazero_curve.svg")
+    ap.add_argument("--match-title", default="AlphaBeta（深さ4）との対局の得点（10反復ごとに20局、勝ち1・引き分け0.5）")
     args = ap.parse_args()
 
     rows = read(args.metrics)
@@ -83,9 +86,21 @@ def main() -> None:
     def pts(key: str, scale: float = 1.0) -> list[tuple[int, float]]:
         return [(int(r["iteration"]), float(r[key]) / scale) for r in rows if r.get(key)]
 
-    games = [(int(r["iteration"]), int(r["gote_win"]) / (int(r["sente_win"]) + int(r["gote_win"]) + int(r["draw"])))
-             for r in rows]
+    def win_rate(key: str) -> list[tuple[int, float]]:
+        return [(int(r["iteration"]), int(r[key]) / (int(r["sente_win"]) + int(r["gote_win"]) + int(r["draw"])))
+                for r in rows]
+
     body = []
+    if not any(r.get("policy_best") for r in rows):
+        # 正解のないゲーム：探索AIとの対局の得点（勝ち1・引き分け0.5）
+        body += panel(44, 260, args.match_title, xmax, [
+            {"label": "得点", "color": ORANGE, "pts": pts("match_score"), "marker": True},
+        ])
+        body += panel(372, 120, "自己対戦での先手の勝率", xmax, [
+            {"label": "先手の勝率", "color": BLUE, "pts": win_rate("sente_win")},
+        ])
+        return write(args.out, body)
+    games = win_rate("gote_win")
     body += panel(44, 260, "完全解析との一致（方策・価値は2,000局面、MCTSは500局面）", xmax, [
         {"label": "MCTS 128回：最善手", "color": ORANGE, "pts": pts("mcts128_best"), "marker": True},
         {"label": "方策だけ：最善手", "color": BLUE, "pts": pts("policy_best")},
@@ -94,14 +109,18 @@ def main() -> None:
     body += panel(372, 120, "自己対戦での後手の勝率", xmax, [
         {"label": "後手の勝率", "color": BLUE, "pts": games},
     ])
+    write(args.out, body)
+
+
+def write(out: Path, body: list[str]) -> None:
     body.append(f'<text x="{LEFT + PW / 2}" y="{372 + 120 + 40}" font-size="12" fill="{MUTED}" '
                 f'text-anchor="middle">反復（1反復＝自己対戦 512局 ＋ 学習）</text>')
     h = 372 + 120 + 52
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" '
            f'font-family="{FONT}" font-size="14" fill="{INK}">\n<rect width="{W}" height="{h}" fill="#ffffff"/>\n'
            + "\n".join(body) + "\n</svg>\n")
-    args.out.write_text(svg, encoding="utf-8")
-    print(args.out)
+    out.write_text(svg, encoding="utf-8")
+    print(out)
 
 
 if __name__ == "__main__":

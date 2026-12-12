@@ -194,4 +194,15 @@ D. Silver et al., "A general reinforcement learning algorithm that masters chess
 
 C++20 / CMake / [pybind11](https://github.com/pybind/pybind11) / [scikit-build-core](https://github.com/scikit-build/scikit-build-core) /
 [Emscripten](https://emscripten.org/) / [FastAPI](https://fastapi.tiangolo.com/) / [React](https://react.dev/) / [Vite](https://vite.dev/) /
-[NumPy](https://numpy.org/) / [pytest](https://pytest.org/) / [uv](https://docs.astral.sh/uv/) / GitHub Pages / GitHub Actions
+[NumPy](https://numpy.org/) / [PyTorch](https://pytorch.org/) / [pytest](https://pytest.org/) / [uv](https://docs.astral.sh/uv/) / GitHub Pages / GitHub Actions
+
+開発には [Claude Code](https://www.anthropic.com/claude-code)（Anthropic の AI によるプログラミングの道具）を使いました（[使っている技術とサービス](docs/tech_stack.md#claude-code)）。
+
+---
+
+## 📄 ライセンス
+
+- プログラム：[MIT ライセンス](LICENSE)
+- データ（完全解析の表・学習した AI の重み・実験の記録・ドキュメント）：[CC BY 4.0](LICENSE-DATA.md)（作者を表示すれば、商用を含めて自由に使えます）
+
+「どうぶつしょうぎ」の名前と駒のデザインは考案者のもので、このライセンスの対象ではありません（[データのライセンス](LICENSE-DATA.md#対象にならないもの)）。

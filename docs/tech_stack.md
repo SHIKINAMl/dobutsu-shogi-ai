@@ -13,6 +13,7 @@
 - [機械学習と GPU](#機械学習と-gpu)：PyTorch / CUDA / cuDNN / CUDA Graphs
 - [画面とブラウザ](#画面とブラウザ)：React / TypeScript / Vite / Emscripten・WebAssembly / Web Worker / HTTP の範囲指定
 - [公開とサービス](#公開とサービス)：Git・GitHub / GitHub Actions / GitHub Pages
+- [開発を手伝う AI](#開発を手伝う-ai)：Claude Code
 - [ドキュメント](#ドキュメント)：Markdown / Mermaid / SVG
 
 ---
@@ -52,6 +53,7 @@ flowchart LR
 | ローカル版の画面 | FastAPI・uvicorn・React・TypeScript・Vite | サーバーが AI を動かし、ブラウザの画面に送る |
 | ブラウザ版 | Emscripten（WebAssembly）・Web Worker | 同じ C++ をブラウザの中で動かす（サーバー不要） |
 | 公開 | GitHub・GitHub Actions・GitHub Pages | push するとビルドして、Web に公開する |
+| 開発の手伝い | Claude Code | 方針を伝えると、コード・実験・ドキュメントを一緒に書き進める |
 
 ---
 
@@ -330,6 +332,23 @@ Git に入れず、`.gitignore` で除いています（表は作り直せる、
 そのため、AI はすべてブラウザの中（wasm）で動かしています。HTTP の範囲指定には対応しているので、大きな表の一部だけを読めます。
 
 **このプロジェクトでは**：[ブラウザ版](https://shikinaml.github.io/dobutsu-shogi-ai/) を公開しています。
+
+---
+
+## 開発を手伝う AI
+
+### Claude Code
+
+**何か**：Anthropic の AI「Claude」を、プログラムの開発に使えるようにした道具です。
+ふつうのチャットと違い、パソコンの上でファイルを読み書きし、コマンド（ビルド・テスト・学習など）を実行できます。
+
+**中の仕組み**：やりたいことを日本語で伝えると、Claude が「ファイルを読む」「書き換える」「コマンドを実行する」といった道具を順に使い、
+その結果を見ながら次の手を決めます。たとえば「テストを実行 → 失敗したら原因のコードを読む → 直す → もう一度テスト」を自分でくり返します。
+ファイルの書き換えやコマンドの実行は、許可した範囲でだけ行います。
+
+**このプロジェクトでは**：方針は自分で決め、コード・実験・ドキュメントを Claude Code と一緒に進めました。
+AI が書いたコードは間違っていることもあるので、**新しい部品は、別の方法で求めた答えと一致することをテストで確かめてから使う** ようにしています
+（ルールエンジンは Python の素朴な実装と、完全解析は先行研究の結果と、C++ 版の MCTS は Python の参照実装と比べる。[テストと CI](architecture.md#テストと-ci)）。
 
 ---
 

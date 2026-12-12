@@ -27,6 +27,15 @@
 | [解析表の圧縮とWeb公開](docs/compression.md) | 2.35GB の表を何も失わずに137MBにした4つの工夫、ブラウザが1手を選ぶ流れ、公開の流れ |
 | [アーキテクチャと実装](docs/architecture.md) | C++ コア（ビットボード）、Python・FastAPI、同じ画面を2通りに使うしくみ、WebAssembly、テストと CI |
 | [京都将棋](docs/kyoto.md) | 京都将棋のルールエンジン、探索AI、対局画面、強化学習の下準備（局面の入力・環境・データ作成） |
+| [強化学習AI（AlphaZero型）](docs/alphazero.md) | 自己対戦だけで強くなる AI。ネットワーク・MCTS（PUCT）・自己対戦・学習の仕組み、C++ 版の MCTS、正解との一致率 |
+
+**技術の解説**（外から来た人・後輩向けに、使っている技術の中身から説明するページ）
+
+| ページ | 内容 |
+|---|---|
+| [使っている技術とサービス](docs/tech_stack.md) | C++ / CMake / pybind11 / uv / PyTorch / CUDA / React / WebAssembly / GitHub Actions・Pages などが、それぞれ何で、中でどう動き、ここでどう使っているか |
+| [ビルドの仕組み](docs/build.md) | `uv sync` から `import dobutsu` までに起きること、pybind11 の中身、編集可能インストール、PyTorch の GPU 版、MinGW でのビルド |
+| [GPU と高速化](docs/performance.md) | GPU の中で何が起きているか、自己対戦を数十倍速くした記録（C++ 化・非同期化・CUDA Graphs）と測り方 |
 
 <sub>全体の方針と今後の計画：[設計メモ](docs/DESIGN.md)</sub>
 
@@ -101,6 +110,13 @@ AI同士を対局させて成績を見るには、次のようにします。
 uv run python -m dobutsu.arena alphabeta:depth=6 greedy -n 100
 ```
 
+強化学習（AlphaZero型）は、GPU 版の PyTorch を入れてから学習を始めます（詳しくは [強化学習AI（AlphaZero型）](docs/alphazero.md)）。
+
+```powershell
+uv sync --group rl                                          # CUDA 版の PyTorch を入れる
+uv run python -m dobutsu.rl.alphazero --name dobutsu_v1     # runs/alphazero/dobutsu_v1/ に結果を保存
+```
+
 ブラウザ版を手元で試すには、圧縮版の表を作ってから、画面を Pages 用にビルドします。
 
 ```powershell
@@ -115,17 +131,19 @@ cd web/frontend; $env:VITE_PERFECT_DATA_URL = "http://localhost:8788/"; npm run 
 
 ```
 core/            C++ コア（局面・合法手・評価関数・探索・後退解析。京都将棋は kyoto/）
+  include/rl/    AlphaZero型の MCTS（動物将棋・京都将棋で共通）
   bindings/      Python 用（pybind11）
   wasm/          ブラウザ用（Emscripten）
   tests/         C++ のテスト
 python/dobutsu/  AI（agents/）、AI同士の対局（arena）、表の変換、ローカル版のサーバー（web/）
   kyoto/         京都将棋の AI
-  rl/            強化学習の下準備（局面の入力・環境・データ作成）
+  rl/            強化学習（局面の入力・ネットワーク・MCTS・自己対戦と学習・評価）
 web/frontend/    画面（React + TypeScript + Vite）
 tests/           Python のテスト
 tools/           計測用スクリプト、手元確認用のサーバー
 results/         計測結果・解析ログ
 docs/            ドキュメント
+runs/            強化学習の結果（ネット・学習曲線。Git には入れない）
 
 ```
 
@@ -144,7 +162,7 @@ docs/            ドキュメント
 
 ## 🔭 今後
 
-- **強化学習AI**：MCTS・表形式Q学習・DQN・AlphaZero型を、学習用のデスクトップPC（RTX 4070 Ti）で学習し、完全解析と同じ物差しで比べる
+- **強化学習AI**：[AlphaZero型](docs/alphazero.md) は作成済み。表形式Q学習・DQN なども同じ物差しで比べる
 - **[京都将棋](docs/kyoto.md)**：5×5マスで、指すたびに駒が裏返る将棋。ルールエンジンと探索AIは完成し、ローカル版・ブラウザ版で対局できる。
   局面がはるかに多く、全局面の解析は難しい見込み。「正解」が分からないゲームで、探索AIと強化学習AIの力関係がどう変わるかを比べる
 

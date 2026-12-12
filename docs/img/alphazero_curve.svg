@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="544" viewBox="0 0 760 544" font-family="'Hiragino Sans','Yu Gothic UI','Yu Gothic','Meiryo','Noto Sans JP',sans-serif" font-size="14" fill="#1f2937">
+<rect width="760" height="544" fill="#ffffff"/>
+<text x="56" y="30" font-size="14" font-weight="bold">完全解析との一致（方策・価値は2,000局面、MCTSは500局面）</text>
+<line x1="56" y1="304.0" x2="570" y2="304.0" stroke="#e5e7eb"/>
+<text x="48" y="308.0" font-size="12" fill="#6b7280" text-anchor="end">0%</text>
+<line x1="56" y1="239.0" x2="570" y2="239.0" stroke="#e5e7eb"/>
+<text x="48" y="243.0" font-size="12" fill="#6b7280" text-anchor="end">25%</text>
+<line x1="56" y1="174.0" x2="570" y2="174.0" stroke="#e5e7eb"/>
+<text x="48" y="178.0" font-size="12" fill="#6b7280" text-anchor="end">50%</text>
+<line x1="56" y1="109.0" x2="570" y2="109.0" stroke="#e5e7eb"/>
+<text x="48" y="113.0" font-size="12" fill="#6b7280" text-anchor="end">75%</text>
+<line x1="56" y1="44.0" x2="570" y2="44.0" stroke="#e5e7eb"/>
+<text x="48" y="48.0" font-size="12" fill="#6b7280" text-anchor="end">100%</text>
+<text x="102.7" y="322" font-size="12" fill="#6b7280" text-anchor="middle">10</text>
+<text x="154.6" y="322" font-size="12" fill="#6b7280" text-anchor="middle">20</text>
+<text x="206.6" y="322" font-size="12" fill="#6b7280" text-anchor="middle">30</text>
+<text x="258.5" y="322" font-size="12" fill="#6b7280" text-anchor="middle">40</text>
+<text x="310.4" y="322" font-size="12" fill="#6b7280" text-anchor="middle">50</text>
+<text x="362.3" y="322" font-size="12" fill="#6b7280" text-anchor="middle">60</text>
+<text x="414.2" y="322" font-size="12" fill="#6b7280" text-anchor="middle">70</text>
+<text x="466.2" y="322" font-size="12" fill="#6b7280" text-anchor="middle">80</text>
+<text x="518.1" y="322" font-size="12" fill="#6b7280" text-anchor="middle">90</text>
+<text x="570.0" y="322" font-size="12" fill="#6b7280" text-anchor="middle">100</text>
+<polyline points="76.8,137.1 102.7,84.0 128.7,80.9 154.6,114.7 180.6,83.5 206.6,78.3 232.5,80.9 258.5,77.8 284.4,75.2 310.4,84.0 336.4,83.5 362.3,78.8 388.3,106.4 414.2,80.9 440.2,88.2 466.2,83.5 492.1,85.6 518.1,87.2 544.0,88.7 570.0,83.5" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="76.8" cy="137.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="102.7" cy="84.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="128.7" cy="80.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="154.6" cy="114.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="180.6" cy="83.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="206.6" cy="78.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="232.5" cy="80.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="258.5" cy="77.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="284.4" cy="75.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="310.4" cy="84.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="336.4" cy="83.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="362.3" cy="78.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="388.3" cy="106.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="414.2" cy="80.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="440.2" cy="88.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="466.2" cy="83.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="492.1" cy="85.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="518.1" cy="87.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="544.0" cy="88.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="570.0" cy="83.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<polyline points="56.0,266.6 61.2,192.3 66.4,202.9 71.6,194.4 76.8,169.7 82.0,176.5 87.2,155.4 92.3,153.6 97.5,154.9 102.7,149.2 107.9,141.2 113.1,106.8 118.3,146.0 123.5,138.5 128.7,103.0 133.9,134.9 139.1,100.0 144.3,94.8 149.5,126.3 154.6,91.7 159.8,92.5 165.0,89.9 170.2,91.1 175.4,92.6 180.6,95.5 185.8,88.7 191.0,90.3 196.2,92.5 201.4,90.5 206.6,90.9 211.8,89.6 216.9,93.9 222.1,92.5 227.3,91.4 232.5,93.9 237.7,95.7 242.9,90.2 248.1,89.6 253.3,89.2 258.5,90.9 263.7,89.5 268.9,89.0 274.1,90.3 279.3,90.3 284.4,90.2 289.6,89.9 294.8,91.1 300.0,91.2 305.2,128.6 310.4,91.8 315.6,93.7 320.8,90.3 326.0,90.5 331.2,89.5 336.4,88.6 341.6,91.8 346.7,88.8 351.9,92.4 357.1,89.4 362.3,93.4 367.5,90.7 372.7,89.8 377.9,89.0 383.1,88.1 388.3,88.7 393.5,91.1 398.7,91.1 403.9,92.0 409.1,126.4 414.2,90.7 419.4,87.3 424.6,89.1 429.8,91.2 435.0,89.2 440.2,92.0 445.4,95.0 450.6,89.4 455.8,91.3 461.0,94.8 466.2,94.8 471.4,102.5 476.5,93.4 481.7,93.0 486.9,92.9 492.1,93.8 497.3,94.8 502.5,92.4 507.7,91.6 512.9,92.4 518.1,95.3 523.3,91.3 528.5,94.4 533.7,95.3 538.8,95.2 544.0,97.4 549.2,93.9 554.4,96.8 559.6,97.6 564.8,95.3 570.0,96.3" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="56.0,151.3 61.2,136.8 66.4,141.2 71.6,144.6 76.8,143.5 82.0,166.3 87.2,163.4 92.3,138.0 97.5,115.6 102.7,151.6 107.9,130.8 113.1,123.6 118.3,106.8 123.5,133.7 128.7,116.3 133.9,145.6 139.1,131.5 144.3,120.4 149.5,129.3 154.6,140.5 159.8,117.2 165.0,108.7 170.2,118.6 175.4,85.4 180.6,71.2 185.8,74.2 191.0,70.7 196.2,70.8 201.4,70.2 206.6,63.4 211.8,63.1 216.9,61.0 222.1,64.2 227.3,66.7 232.5,65.7 237.7,60.2 242.9,62.0 248.1,59.3 253.3,60.5 258.5,61.0 263.7,62.1 268.9,61.2 274.1,59.9 279.3,61.0 284.4,64.5 289.6,64.1 294.8,60.1 300.0,63.4 305.2,59.8 310.4,59.0 315.6,62.8 320.8,76.7 326.0,68.6 331.2,70.1 336.4,75.6 341.6,75.5 346.7,168.6 351.9,169.1 357.1,134.8 362.3,77.3 367.5,67.4 372.7,60.8 377.9,170.0 383.1,172.8 388.3,168.5 393.5,175.0 398.7,174.1 403.9,163.4 409.1,67.6 414.2,63.7 419.4,71.3 424.6,66.1 429.8,66.7 435.0,66.1 440.2,74.4 445.4,68.6 450.6,69.6 455.8,60.9 461.0,70.2 466.2,71.1 471.4,72.2 476.5,71.5 481.7,68.9 486.9,69.0 492.1,73.1 497.3,72.4 502.5,75.5 507.7,73.1 512.9,74.0 518.1,67.6 523.3,71.9 528.5,72.7 533.7,72.3 538.8,67.1 544.0,73.5 549.2,68.5 554.4,64.8 559.6,64.3 564.8,59.8 570.0,59.9" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<line x1="582" y1="55.9" x2="596" y2="55.9" stroke="#00b894" stroke-width="3" stroke-dasharray="4 3"/>
+<text x="602" y="59.9" font-size="12">価値の符号</text>
+<text x="602" y="73.9" font-size="12" fill="#6b7280">最後 93.9%</text>
+<line x1="582" y1="85.9" x2="596" y2="85.9" stroke="#f47230" stroke-width="3"/>
+<text x="602" y="89.9" font-size="12">MCTS 128回：最善手</text>
+<text x="602" y="103.9" font-size="12" fill="#6b7280">最後 84.8%</text>
+<line x1="582" y1="115.9" x2="596" y2="115.9" stroke="#257de0" stroke-width="3"/>
+<text x="602" y="119.9" font-size="12">方策だけ：最善手</text>
+<text x="602" y="133.9" font-size="12" fill="#6b7280">最後 79.9%</text>
+<text x="56" y="358" font-size="14" font-weight="bold">自己対戦での後手の勝率</text>
+<line x1="56" y1="492.0" x2="570" y2="492.0" stroke="#e5e7eb"/>
+<text x="48" y="496.0" font-size="12" fill="#6b7280" text-anchor="end">0%</text>
+<line x1="56" y1="462.0" x2="570" y2="462.0" stroke="#e5e7eb"/>
+<text x="48" y="466.0" font-size="12" fill="#6b7280" text-anchor="end">25%</text>
+<line x1="56" y1="432.0" x2="570" y2="432.0" stroke="#e5e7eb"/>
+<text x="48" y="436.0" font-size="12" fill="#6b7280" text-anchor="end">50%</text>
+<line x1="56" y1="402.0" x2="570" y2="402.0" stroke="#e5e7eb"/>
+<text x="48" y="406.0" font-size="12" fill="#6b7280" text-anchor="end">75%</text>
+<line x1="56" y1="372.0" x2="570" y2="372.0" stroke="#e5e7eb"/>
+<text x="48" y="376.0" font-size="12" fill="#6b7280" text-anchor="end">100%</text>
+<text x="102.7" y="510" font-size="12" fill="#6b7280" text-anchor="middle">10</text>
+<text x="154.6" y="510" font-size="12" fill="#6b7280" text-anchor="middle">20</text>
+<text x="206.6" y="510" font-size="12" fill="#6b7280" text-anchor="middle">30</text>
+<text x="258.5" y="510" font-size="12" fill="#6b7280" text-anchor="middle">40</text>
+<text x="310.4" y="510" font-size="12" fill="#6b7280" text-anchor="middle">50</text>
+<text x="362.3" y="510" font-size="12" fill="#6b7280" text-anchor="middle">60</text>
+<text x="414.2" y="510" font-size="12" fill="#6b7280" text-anchor="middle">70</text>
+<text x="466.2" y="510" font-size="12" fill="#6b7280" text-anchor="middle">80</text>
+<text x="518.1" y="510" font-size="12" fill="#6b7280" text-anchor="middle">90</text>
+<text x="570.0" y="510" font-size="12" fill="#6b7280" text-anchor="middle">100</text>
+<polyline points="56.0,433.6 61.2,433.9 66.4,442.8 71.6,437.6 76.8,430.8 82.0,431.1 87.2,434.8 92.3,436.7 97.5,430.8 102.7,433.2 107.9,435.5 113.1,424.7 118.3,430.6 123.5,427.5 128.7,431.3 133.9,423.3 139.1,440.2 144.3,420.8 149.5,424.5 154.6,447.7 159.8,416.8 165.0,425.7 170.2,408.8 175.4,419.6 180.6,399.7 185.8,401.3 191.0,402.0 196.2,400.6 201.4,405.8 206.6,405.5 211.8,386.1 216.9,396.6 222.1,402.2 227.3,392.4 232.5,439.3 237.7,396.6 242.9,387.0 248.1,431.5 253.3,393.3 258.5,445.1 263.7,447.5 268.9,401.1 274.1,389.1 279.3,448.6 284.4,391.5 289.6,388.4 294.8,386.5 300.0,402.5 305.2,404.3 310.4,464.6 315.6,470.9 320.8,466.7 326.0,410.2 331.2,468.3 336.4,398.5 341.6,389.8 346.7,472.3 351.9,471.1 357.1,405.3 362.3,387.2 367.5,408.8 372.7,472.5 377.9,478.6 383.1,479.8 388.3,428.7 393.5,391.2 398.7,401.5 403.9,472.8 409.1,418.2 414.2,385.1 419.4,389.3 424.6,411.8 429.8,389.6 435.0,391.9 440.2,384.0 445.4,390.3 450.6,384.0 455.8,403.2 461.0,445.1 466.2,417.2 471.4,387.7 476.5,391.2 481.7,387.5 486.9,385.4 492.1,390.8 497.3,385.8 502.5,391.2 507.7,382.3 512.9,386.5 518.1,384.2 523.3,386.1 528.5,382.3 533.7,382.8 538.8,384.4 544.0,382.8 549.2,382.3 554.4,382.8 559.6,385.6 564.8,384.4 570.0,385.4" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<line x1="582" y1="381.4" x2="596" y2="381.4" stroke="#257de0" stroke-width="3"/>
+<text x="602" y="385.4" font-size="12">後手の勝率</text>
+<text x="602" y="399.4" font-size="12" fill="#6b7280">最後 88.9%</text>
+<text x="313.0" y="532" font-size="12" fill="#6b7280" text-anchor="middle">反復（1反復＝自己対戦 512局 ＋ 学習）</text>
+</svg>

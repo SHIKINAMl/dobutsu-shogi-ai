@@ -36,6 +36,7 @@ flowchart TB
 | [eval.hpp](../core/include/dobutsu/eval.hpp) / [eval.cpp](../core/src/eval.cpp) | 評価関数、圧縮版の表で使う手の並べ方（`table_move_order`） |
 | [search.hpp](../core/include/dobutsu/search.hpp) / [search.cpp](../core/src/search.cpp) | Minimax / AlphaBeta（反復深化・置換表・手の並べ替え・静止探索） |
 | [solver.hpp](../core/include/dobutsu/solver.hpp) / [solver.cpp](../core/src/solver.cpp) | 全局面の列挙と後退解析、解析表の読み書き、最善手の計算 |
+| [rl/mcts.hpp](../core/include/rl/mcts.hpp) | AlphaZero型の MCTS（動物将棋・京都将棋で共通のテンプレート。[強化学習AI](alphazero.md#c-版の-mcts)） |
 
 ### ビットボード
 
@@ -54,6 +55,7 @@ flowchart TB
 ## Python（[python/dobutsu/](../python/dobutsu/)）
 
 C++ コアを pybind11 で `dobutsu._core` として公開し、scikit-build-core と uv でビルドします（`uv sync` で C++ のビルドまで済む）。
+ビルドの中で何が起きているかは [ビルドの仕組み](build.md) に詳しく書いています。
 
 | ファイル | 中身 |
 |---|---|
@@ -63,6 +65,7 @@ C++ コアを pybind11 で `dobutsu._core` として公開し、scikit-build-cor
 | [solve.py](../python/dobutsu/solve.py) | 完全解析のコマンド（`uv run dobutsu-solve`） |
 | [compact_table.py](../python/dobutsu/compact_table.py) / [online_table.py](../python/dobutsu/online_table.py) | ブラウザ版用の表の変換（`uv run dobutsu-online-table`） |
 | [web/](../python/dobutsu/web/) | ローカル版のサーバー（`uv run dobutsu-gui`） |
+| [rl/](../python/dobutsu/rl/) | 強化学習（ネットワーク・自己対戦・学習・評価。[強化学習AI](alphazero.md)） |
 
 ### ローカル版のサーバー
 
@@ -110,7 +113,7 @@ C++ コアを Emscripten で WebAssembly にしています（[core/wasm/wasm_ap
 | 対象 | 内容 |
 |---|---|
 | C++（[core/tests/](../core/tests/)） | 動物将棋 9,889チェック・京都将棋 71チェック。合法手の数を素朴な実装と照合する perft、局面キー、千日手、探索、後退解析など |
-| Python（[tests/](../tests/)） | 62件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式、京都将棋、強化学習の部品 |
+| Python（[tests/](../tests/)） | 73件。各AI、完全解析（小さな開始局面で解いた表）、サーバーの API、ブラウザ版用の表の形式、京都将棋、強化学習の部品（C++ の MCTS が Python の参照実装と一致することを含む） |
 | ブラウザ版 | 手元のプレビューと公開ページで、Perfect 同士が78手で後手勝ちになることを確認 |
 
 GitHub Actions（[.github/workflows/pages.yml](../.github/workflows/pages.yml)）は、main への push で次を行います。

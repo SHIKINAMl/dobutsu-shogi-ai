@@ -29,10 +29,11 @@
 | [京都将棋](docs/kyoto.md) | 京都将棋のルールエンジン、探索AI、対局画面、強化学習の下準備（局面の入力・環境・データ作成） |
 | [強化学習AI（AlphaZero型）](docs/alphazero.md) | 自己対戦だけで強くなる AI。ネットワーク・MCTS（PUCT）・自己対戦・学習の仕組み、C++ 版の MCTS、正解との一致率 |
 
-**技術の解説**（外から来た人・後輩向けに、使っている技術の中身から説明するページ）
+**技術の解説**
 
 | ページ | 内容 |
 |---|---|
+| [工夫と開発の記録](docs/highlights.md) | 完全解析・探索・圧縮・ブラウザ版・画面・京都将棋・強化学習・評価で工夫したことの一覧、開発の流れ、試したがやめた方法 |
 | [使っている技術とサービス](docs/tech_stack.md) | C++ / CMake / pybind11 / uv / PyTorch / CUDA / React / WebAssembly / GitHub Actions・Pages などが、それぞれ何で、中でどう動き、ここでどう使っているか |
 | [ビルドの仕組み](docs/build.md) | `uv sync` から `import dobutsu` までに起きること、pybind11 の中身、編集可能インストール、PyTorch の GPU 版、MinGW でのビルド |
 | [GPU と高速化](docs/performance.md) | GPU の中で何が起きているか、自己対戦を数十倍速くした記録（C++ 化・非同期化・CUDA Graphs）と測り方 |

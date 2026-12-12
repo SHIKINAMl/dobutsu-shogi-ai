@@ -41,7 +41,8 @@ def panel(top: int, height: int, title: str, xmax: int, series: list[dict]) -> l
         out.append(f'<line x1="{LEFT}" y1="{Y(v):.1f}" x2="{LEFT + PW}" y2="{Y(v):.1f}" stroke="{GRID}"/>')
         out.append(f'<text x="{LEFT - 8}" y="{Y(v) + 4:.1f}" font-size="12" fill="{MUTED}" '
                    f'text-anchor="end">{int(v * 100)}%</text>')
-    for i in range(10, xmax + 1, 10):
+    step = next(s for s in (10, 20, 50, 100, 200, 500, 1000) if xmax / s <= 10)
+    for i in range(step, xmax + 1, step):
         out.append(f'<text x="{X(i):.1f}" y="{top + height + 18}" font-size="12" fill="{MUTED}" '
                    f'text-anchor="middle">{i}</text>')
     ends = []

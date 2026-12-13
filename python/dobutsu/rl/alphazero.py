@@ -62,6 +62,9 @@ class TrainConfig:
     match_opponent: str = "alphabeta:depth=4"
     ckpt_every: int = 10
     seed: int = 0
+    init_from: str = ""           # 最初の重みにするネット（例: 完全解析から教師あり学習したネット）。空なら乱数から
+    mix_data: str = ""            # 自己対戦の学習に混ぜる「正解」の学習データ（rl/perfect_data.py で作ったもの）。空なら混ぜない
+    mix_weight: float = 1.0       # 混ぜる学習の損失の重み
     net: NetConfig = field(default_factory=NetConfig)
     mcts: MCTSConfig = field(default_factory=MCTSConfig)
 
@@ -192,9 +195,11 @@ def self_play(net: PolicyValueNet, cfg: TrainConfig, rng: np.random.Generator) -
 # ---------------------------------------------------------------- 学習
 
 def train_steps(net: PolicyValueNet, opt: torch.optim.Optimizer, buf: ReplayBuffer, steps: int, batch: int,
-                perm: torch.Tensor, rng: np.random.Generator, device: torch.device) -> dict[str, float]:
+                perm: torch.Tensor, rng: np.random.Generator, device: torch.device,
+                mix=None, mix_weight: float = 1.0) -> dict[str, float]:
+    """mix（imitate.Data）があれば、毎回同じ数の「正解」の局面も一緒に学ぶ（お手本を忘れないようにする）。"""
     net.train()
-    tot_p = tot_v = 0.0
+    tot_p = tot_v = tot_mp = tot_mv = 0.0
     for _ in range(steps):
         obs, pi, z = buf.sample(batch, rng)
         x = torch.from_numpy(obs).to(device)
@@ -208,12 +213,27 @@ def train_steps(net: PolicyValueNet, opt: torch.optim.Optimizer, buf: ReplayBuff
         loss_p = -(p * F.log_softmax(logits, dim=1)).sum(1).mean()
         loss_v = F.mse_loss(value, v)
         loss = loss_p + loss_v
+        if mix is not None:
+            from .imitate import losses as imitate_losses
+            idx = torch.randint(mix.n, (batch,), device=device)
+            mx, legal, best, _, mz, _ = mix.batch(idx)
+            mflip = torch.rand(batch, device=device) < 0.5
+            mx = torch.where(mflip[:, None, None, None], mx.flip(-1), mx)
+            legal = torch.where(mflip[:, None], legal[:, perm], legal)
+            best = torch.where(mflip[:, None], best[:, perm], best)
+            mp, mv, _, _ = imitate_losses(net, mx, legal, best, mz)
+            loss = loss + mix_weight * (mp + mv)
+            tot_mp += mp.item()
+            tot_mv += mv.item()
         opt.zero_grad(set_to_none=True)
         loss.backward()
         opt.step()
         tot_p += loss_p.item()
         tot_v += loss_v.item()
-    return {"loss_policy": tot_p / max(steps, 1), "loss_value": tot_v / max(steps, 1)}
+    out = {"loss_policy": tot_p / max(steps, 1), "loss_value": tot_v / max(steps, 1)}
+    if mix is not None:
+        out.update(loss_mix_policy=tot_mp / max(steps, 1), loss_mix_value=tot_mv / max(steps, 1))
+    return out
 
 
 # ---------------------------------------------------------------- 本体
@@ -247,7 +267,15 @@ def run(cfg: TrainConfig, out: Path, resume: bool) -> None:
         print(f"resume from iteration {ckpt['iteration']}")
     else:
         cfg.net.game = cfg.game
-        net = PolicyValueNet(cfg.net).to(device)
+        if cfg.init_from:
+            # 教師あり学習などで作ったネットから始める（ネットの形もそのネットに合わせる）
+            net, _ = load_checkpoint(cfg.init_from, device)
+            cfg.net = net.cfg
+            if cfg.net.game != cfg.game:
+                raise ValueError(f"init_from のネットは {cfg.net.game} 用です（--game {cfg.game}）")
+            print(f"init from {cfg.init_from}")
+        else:
+            net = PolicyValueNet(cfg.net).to(device)
         opt = torch.optim.AdamW(net.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
         (out / "config.json").write_text(json.dumps(asdict(cfg), indent=2, ensure_ascii=False), encoding="utf-8")
     spec = get_spec(cfg.game)  # 続きからのときは保存した設定のゲーム（コマンドラインの --game ではない）
@@ -256,6 +284,11 @@ def run(cfg: TrainConfig, out: Path, resume: bool) -> None:
           f"params {n_params:,}, out {out}")
 
     buf = ReplayBuffer(cfg.buffer_size, spec.obs_shape, spec.num_actions)
+    mix = None
+    if cfg.mix_data:
+        from .imitate import Data
+        mix = Data(Path(cfg.mix_data), device, include_heldout=False, value_target="outcome", gamma=1.0)
+        print(f"mix data: {mix.n:,} positions from {cfg.mix_data} (weight {cfg.mix_weight})")
     perm = torch.from_numpy(mirror_action_perm(spec)).to(device)
 
     es = None
@@ -282,7 +315,8 @@ def run(cfg: TrainConfig, out: Path, resume: bool) -> None:
         t1 = time.perf_counter()
         if buf.size >= cfg.min_buffer:
             steps = max(1, math.ceil(n_new * cfg.train_ratio / cfg.batch))
-            row.update(train_steps=steps, **train_steps(net, opt, buf, steps, cfg.batch, perm, rng, device))
+            row.update(train_steps=steps, **train_steps(net, opt, buf, steps, cfg.batch, perm, rng, device,
+                                                           mix, cfg.mix_weight))
         row["train_sec"] = round(time.perf_counter() - t1, 1)
 
         t2 = time.perf_counter()
@@ -331,7 +365,7 @@ def main() -> None:
     d = TrainConfig()
     for f in ("game", "iterations", "games", "parallel", "mcts_threads", "simulations", "temp_plies", "max_plies", "buffer_size",
               "batch", "train_ratio", "min_buffer", "lr", "weight_decay", "eval_positions", "mcts_eval_every",
-              "mcts_eval_positions", "match_every", "match_games", "match_opponent", "ckpt_every", "seed"):
+              "mcts_eval_positions", "match_every", "match_games", "match_opponent", "ckpt_every", "seed", "init_from", "mix_data", "mix_weight"):
         ap.add_argument("--" + f.replace("_", "-"), type=type(getattr(d, f)), default=getattr(d, f))
     ap.add_argument("--channels", type=int, default=d.net.channels)
     ap.add_argument("--blocks", type=int, default=d.net.blocks)

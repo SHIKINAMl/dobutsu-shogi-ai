@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from .alphazero import AlphaZeroNetAgent, model_available
+from .alphazero import AlphaGoNetAgent, AlphaZeroNetAgent, alphago_available, model_available
 from .base import Agent, MoveInfo
 from .perfect import PerfectAgent
 from .search import AlphaBetaAgent, MinimaxAgent
@@ -24,6 +24,7 @@ AGENTS: dict[str, type[Agent]] = {
     "perfect": PerfectAgent,  # 完全解析の表が必要（uv run dobutsu-solve）
     "teacher": TeacherAgent,  # 完全解析の表が必要
     "alphazero": AlphaZeroNetAgent,  # 強化学習で学習したネット（models/alphazero_dobutsu.bin）
+    "alphago": AlphaGoNetAgent,  # 完全解析をまねてから強化学習したネット（models/alphago_dobutsu.bin）
 }
 
 # 完全解析の表がないと使えないAI
@@ -75,6 +76,11 @@ if model_available():
         "alphazero", "AlphaZero型（強化学習）",
         "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い。",
         [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1)]))
+if alphago_available():
+    AGENT_SPECS.append(AgentSpec(
+        "alphago", "AlphaGo型（完全解析＋強化学習）",
+        "完全解析の最善手をまねて学んだあと、自己対戦で鍛えたニューラルネットの直感で、決めた回数だけ先を読む。",
+        [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1)]))
 
 
 def create_agent(kind: str, **params: Any) -> Agent:
@@ -89,6 +95,7 @@ def create_agent(kind: str, **params: Any) -> Agent:
 
 __all__ = [
     "AGENTS",
+    "AlphaGoNetAgent",
     "AlphaZeroNetAgent",
     "AGENT_SPECS",
     "NEEDS_PERFECT_TABLE",

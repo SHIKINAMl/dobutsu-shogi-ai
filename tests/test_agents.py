@@ -10,7 +10,7 @@ from dobutsu import MATE, Game, Position, Searcher, SearchOptions, Status  # noq
 from dobutsu.agents import AGENTS, NEEDS_PERFECT_TABLE, create_agent  # noqa: E402
 from dobutsu.arena import parse_agent_spec, play_game, run_match  # noqa: E402
 
-FAST_PARAMS = {"minimax": {"depth": 2}, "alphabeta": {"depth": 3}}
+FAST_PARAMS = {"minimax": {"depth": 2}, "alphabeta": {"depth": 3}, "alphazero": {"simulations": 16}, "alphago": {"simulations": 16}}
 
 
 @pytest.mark.parametrize("kind", [k for k in AGENTS if k not in NEEDS_PERFECT_TABLE])  # 表が要るAIは test_perfect.py で

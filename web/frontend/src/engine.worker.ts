@@ -7,23 +7,32 @@ const ready = createDobutsu().then((m) => {
   return m;
 });
 
-// 強化学習AIの重み（約1MB。ゲームごとに1つ）。初めて使うときに一度だけ読み込む
-const azLoaded = new Map<string, Promise<void>>();
-function loadAz(url: string): Promise<void> {
-  let p = azLoaded.get(url);
+// 強化学習AIの重み（1〜2MB）。ファイルは初めて使うときに一度だけ取りに行く。
+// エンジンはゲームごとに1つのネットしか持てないので、同じゲームの別のネット（AlphaZero型と AlphaGo型）を
+// 交互に使うときは、そのつど読み込み直す（読み込みは数ミリ秒）
+const azBytes = new Map<string, Promise<Uint8Array>>();
+const azCurrent = new Map<string, string>(); // ゲーム → いま読み込んでいるネットの URL
+function fetchAz(url: string): Promise<Uint8Array> {
+  let p = azBytes.get(url);
   if (p) return p;
   p = (async () => {
-    const m = await ready;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`学習したネットを読み込めません（${res.status}）`);
-    const r = JSON.parse(m.az_load(new Uint8Array(await res.arrayBuffer()))) as { ok?: boolean; error?: string };
-    if (r.error) throw new Error(r.error);
+    return new Uint8Array(await res.arrayBuffer());
   })().catch((e) => {
-    azLoaded.delete(url); // 次に呼ばれたときに読み直す
+    azBytes.delete(url); // 次に呼ばれたときに取り直す
     throw e;
   });
-  azLoaded.set(url, p);
+  azBytes.set(url, p);
   return p;
+}
+async function loadAz(game: string, url: string): Promise<void> {
+  if (azCurrent.get(game) === url) return;
+  const bytes = await fetchAz(url);
+  const m = await ready;
+  const r = JSON.parse(m.az_load(bytes)) as { ok?: boolean; error?: string };
+  if (r.error) throw new Error(r.error);
+  azCurrent.set(game, url);
 }
 
 self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys" | "kyoto_state" | "kyoto_think" | "kyoto_analyze" | "az_think" | "kyoto_az_think"; args: (string | number)[] }>) => {
@@ -33,7 +42,7 @@ self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think"
     if (method === "az_think" || method === "kyoto_az_think") {
       // args: 重みファイルの URL, 開始局面, 指し手, 読む回数
       const [url, start, moves, sims] = args;
-      await loadAz(String(url));
+      await loadAz(method, String(url));
       self.postMessage({ id, result: JSON.parse(m[method](String(start), String(moves), Number(sims))) });
       return;
     }

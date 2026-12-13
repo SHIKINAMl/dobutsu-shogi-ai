@@ -14,7 +14,9 @@ from typing import Any
 from .. import _core
 from .base import Agent, MoveInfo
 
-MODELS_DIR = Path(__file__).resolve().parents[3] / "models"
+from ..paths import models_dir
+
+MODELS_DIR = models_dir()
 MODEL_PATH = MODELS_DIR / "alphazero_dobutsu.bin"
 
 
@@ -59,3 +61,29 @@ class AlphaZeroNetAgent(Agent):
         r = self._search(self.net, game.position, list(game.keys), self.simulations, self.seed, self.time_limit)
         self.last_info = MoveInfo(score=int(round(r["q"] * 1000)), nodes=int(r["visits"]), pv=[str(m) for m in r["pv"]])
         return r["move"]
+
+
+ALPHAGO_MODEL_PATH = MODELS_DIR / "alphago_dobutsu.bin"
+
+
+class AlphaGoNetAgent(AlphaZeroNetAgent):
+    """完全解析の手を教師あり学習でまね、そこから自己対戦の強化学習で鍛えたネット＋MCTS（動物将棋）。
+
+    しくみ（ネット・MCTS・重みの形式）は AlphaZero型と同じで、重みだけが違う（models/alphago_dobutsu.bin）。
+    """
+
+    kind = "alphago"
+
+    def __init__(self, simulations: int = 200, model: str | Path | None = None, seed: int = 0,
+                 time_limit: float = 0.0) -> None:
+        super().__init__(simulations, model or ALPHAGO_MODEL_PATH, seed, "dobutsu", time_limit)
+
+    @property
+    def name(self) -> str:
+        if self.time_limit > 0:
+            return f"alphago({self.time_limit:g}s)"
+        return f"alphago(sims={self.simulations})"
+
+
+def alphago_available() -> bool:
+    return ALPHAGO_MODEL_PATH.is_file()

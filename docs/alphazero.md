@@ -6,6 +6,7 @@
 方式は、DeepMind（Google の AI 研究所）の AlphaZero（2017年、囲碁・チェス・将棋）と同じ考え方を、小さなゲーム向けにしたものです。
 動物将棋は全局面の「正解」が分かっているので、学習した AI がどこまで正解に迫れたかを数字で測れます。
 同じ仕組みで[京都将棋](kyoto.md)も学習し、探索AI（AlphaBeta）に勝ち越すところまで来ました。
+同じネットと MCTS を、完全解析の手をまねさせてから鍛えた AI は [完全解析から学ぶAI（AlphaGo型）](alphago.md) にあります。
 
 - [考え方：探索と学習が互いを育てる](#考え方探索と学習が互いを育てる)
 - [局面と手をネットに渡す形](#局面と手をネットに渡す形)
@@ -430,10 +431,34 @@ uv run python -m dobutsu.rl.alphazero --game kyoto --name kyoto_v1 --iterations 
 | kyoto_v1（200反復目） | AlphaBeta（深さ4） | **73** | 27 | 0 | **73%** |
 | kyoto_v1（200反復目） | AlphaBeta（深さ6） | 19 | 21 | 0 | 47.5% |
 
-200反復目のほうが強かったので、これをブラウザ版・ローカル版で使う重み（`models/alphazero_kyoto.bin`）にしました。
+200反復目のほうが強かったので、いったんこれをブラウザ版・ローカル版で使う重みにしました（その後、600反復目に差し替え。下の「600反復まで延ばす」）。
 深さ6の AlphaBeta とはほぼ互角（40局で19勝21敗）で、まだ勝ち越せていません。
 その後、深さ4・6・8と100局ずつ指させて Elo で測り直した結果は [強さの測り方](strength.md) にあります（200反復目は深さ6とほぼ同じ点数）。
 1手の時間は、200回読んで平均約0.4秒です（CPU 1スレッド、C++ の推論）。
+
+### 600反復まで延ばす
+
+学習曲線がまだ伸びていたので、`--resume` で続きから600反復まで学習しました（追加の400反復で約2時間）。
+決まった相手（AlphaBeta の深さ4・6・8）と100局ずつ指させ、Elo で測った結果は次のとおりです（[強さの測り方](strength.md#elo)）。
+
+| 反復 | 深さ4 | 深さ6 | 深さ8 | Elo（深さ4 = 0） |
+|---:|---:|---:|---:|---:|
+| 200 | 73% | 52% | 35% | 183 |
+| 300 | 76% | 51% | 37% | 194 |
+| 400 | 72% | 55% | 41% | 204 |
+| 500 | 76% | 63% | 44% | 244 |
+| 600 | **82%** | **62%** | **42.5%** | **254** |
+
+<sub>1手200回読み、各相手100局。深さ6 の Elo は 170、深さ8 は 301</sub>
+
+- 400反復で約70点伸び、600反復目は深さ6に62%勝って、[京都将棋の目標1](kyoto.md#この先もっと強い-ai-を目ざす)（深さ6に60%以上）に届きました
+- 伸び方は200反復目まで（50反復ごとに約70点）より緩やかです。損失は、方策が 1.07 → 0.91、価値が 0.52 → 0.39 に下がりました
+- 600反復目をブラウザ版・ローカル版で使う重み（`models/alphazero_kyoto.bin`）にしました。ネットの形は同じなので、1手の時間は変わりません
+
+```powershell
+uv run python -m dobutsu.rl.alphazero --name kyoto_v1 --resume --iterations 600
+uv run python -m dobutsu.rl.export runs/alphazero/kyoto_v1/ckpt_0600.pt models/alphazero_kyoto.bin
+```
 
 対局には、動物将棋・京都将棋のどちらでも使える [python/dobutsu/rl/match.py](../python/dobutsu/rl/match.py) を使います。
 学習中の記録（10反復ごとの20局）も同じ関数です。
@@ -629,7 +654,7 @@ PyTorch で動かしたとき（40局で35勝5敗、[対局](#対局)）と、�
 | [core/include/rl/az_player.hpp](../core/include/rl/az_player.hpp) | C++ のネットと MCTS で1手を選ぶ（ブラウザ版・ローカル版で使う） |
 | [python/dobutsu/agents/alphazero.py](../python/dobutsu/agents/alphazero.py) | ローカル版の画面で使う AI（`alphazero`。PyTorch 不要） |
 | [models/alphazero_dobutsu.bin](../models/alphazero_dobutsu.bin) | 動物将棋の対局で使う重み（dobutsu_v2 の 300反復目） |
-| [models/alphazero_kyoto.bin](../models/alphazero_kyoto.bin) | 京都将棋の対局で使う重み（kyoto_v1 の 200反復目） |
+| [models/alphazero_kyoto.bin](../models/alphazero_kyoto.bin) | 京都将棋の対局で使う重み（kyoto_v1 の 600反復目） |
 | [python/dobutsu/rl/match.py](../python/dobutsu/rl/match.py) | 動物将棋・京都将棋で共通の対局（学習中の強さの記録にも使う） |
 | [python/dobutsu/rl/gauntlet.py](../python/dobutsu/rl/gauntlet.py) | 決まった相手との100局・Elo・負けた対局の調べ直し（[強さの測り方](strength.md)） |
 | [tools/plot_alphazero.py](../tools/plot_alphazero.py) | 学習曲線の図を作る |

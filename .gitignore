@@ -27,3 +27,6 @@ web/frontend/src/wasm/
 build-wasm/
 web/frontend/dist-pages/
 
+
+# Windows のアプリ版（packaging/windows/build.py）
+/dist/

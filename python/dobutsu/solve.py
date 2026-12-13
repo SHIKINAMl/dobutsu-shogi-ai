@@ -11,12 +11,12 @@ import time
 from pathlib import Path
 
 from . import Position, _core
-from .perfect import default_table_path
+from .perfect import full_table_path
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="動物将棋の全局面を解く")
-    ap.add_argument("--out", type=Path, default=default_table_path())
+    ap.add_argument("--out", type=Path, default=full_table_path())
     ap.add_argument("--log2", type=int, default=29, help="作業用ハッシュ表の大きさ（2^log2 エントリ、1エントリ11バイト）")
     ap.add_argument("--start", default=None, help="開始局面の文字列（省略時は初期局面）")
     args = ap.parse_args()

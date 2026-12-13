@@ -172,3 +172,21 @@ def test_alphazero_agent_plays_a_game(game):
         assert m in g.position.legal_moves()
         g.play(m)
     assert a.last_info.nodes == 16
+
+
+def test_alphago_agent_uses_its_own_weights():
+    """AlphaGo型（完全解析をまねてから強化学習したネット）は、AlphaZero型と同じしくみで別の重みを読む。"""
+    from dobutsu.agents.alphazero import ALPHAGO_MODEL_PATH, alphago_available
+
+    if not alphago_available():
+        pytest.skip("models/alphago_dobutsu.bin がない")
+    assert any(s.kind == "alphago" for s in AGENT_SPECS)
+    a = create_agent("alphago", simulations=16)
+    assert a.model == ALPHAGO_MODEL_PATH and a.net.game == "dobutsu"
+    assert a.name == "alphago(sims=16)"
+    g = GAME_CLS["dobutsu"]()
+    while not g.is_over and g.ply < 40:
+        m = a.select_move(g)
+        assert m in g.position.legal_moves()
+        g.play(m)
+    assert a.last_info.nodes == 16

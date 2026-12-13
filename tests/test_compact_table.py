@@ -81,3 +81,60 @@ def test_compact_rank_is_a_best_move(small_compact):
         assert real & {str(m) for m in best_moves(probe_table, Game(pos))}
         checked += 1
     assert checked >= 50
+
+
+def test_compact_perfect_table_matches_original(small_compact):
+    """圧縮版を元の表と同じ使い方（probe・move_values・最善手）で引くと、元の表と同じ答えになる。
+
+    違ってよいのは、元の表にない局面（勝ち1手の局面の先は列挙していない）を、
+    圧縮版が「1手で決着」と正しく答える場合だけ。
+    """
+    from dobutsu import Game, PerfectValue
+    from dobutsu.compact_perfect import CompactPerfectTable
+    from dobutsu.perfect import best_moves
+
+    out, _, _ = small_compact
+    O = PerfectValue.Outcome
+    full = PerfectTable.load(str(out.parent / "small.bin"))
+    comp = CompactPerfectTable(out)
+    rng = random.Random(3)
+    checked = 0
+    for _ in range(300):
+        g = Game(Position.from_string(SMALL_START))
+        for _ in range(rng.randrange(0, 16)):
+            if g.is_over:
+                break
+            g.play(rng.choice(list(g.position.legal_moves())))
+        pos = g.position
+        a, b = full.probe(pos), comp.probe(pos)
+        if a.outcome == O.NOT_IN_TABLE:
+            assert b.outcome in (O.NOT_IN_TABLE, O.WIN)
+            continue
+        assert (a.outcome, a.distance) == (b.outcome, b.distance)
+        for x, y in zip(full.move_values(pos), comp.move_values(pos), strict=True):
+            assert x.move == y.move
+            if x.value.outcome == O.NOT_IN_TABLE:
+                assert (y.value.outcome, y.value.distance) in ((O.NOT_IN_TABLE, 0), (O.LOSS, 2))
+            else:
+                assert (x.value.outcome, x.value.distance) == (y.value.outcome, y.value.distance)
+        if not pos.is_terminal:
+            assert {str(m) for m in best_moves(full, g)} == {str(m) for m in best_moves(comp, g)}
+            checked += 1
+    assert checked >= 50
+
+
+def test_get_table_uses_compact_folder(small_compact, monkeypatch):
+    """元の表がなく圧縮版だけあるときは、圧縮版を使う。"""
+    from dobutsu import perfect
+    from dobutsu.compact_perfect import CompactPerfectTable
+
+    out, _, _ = small_compact
+    monkeypatch.delenv("DOBUTSU_PERFECT_TABLE", raising=False)
+    monkeypatch.setattr(perfect, "data_dir", lambda: out.parent / "nowhere")
+    assert perfect.default_table_path().name == "perfect.bin"  # どちらもない
+    monkeypatch.setattr(perfect, "data_dir", lambda: out.parent)
+    (out.parent / "pages").mkdir(exist_ok=True)
+    for f in out.iterdir():
+        (out.parent / "pages" / f.name).write_bytes(f.read_bytes())
+    assert perfect.default_table_path() == out.parent / "pages"  # small.bin は perfect.bin という名前ではない
+    assert isinstance(perfect.get_table(perfect.default_table_path()), CompactPerfectTable)

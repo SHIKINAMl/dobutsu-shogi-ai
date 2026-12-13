@@ -1,0 +1,119 @@
+# Windows のアプリ版を作り、GitHub Releases に置く。
+# v で始まるタグ（例 v1.0.0）を push すると、リリースを作って次のファイルを添付する。
+#   DobutsuShogiAI-windows.zip   アプリ版（完全解析の表の圧縮版と、学習した AI の重みを含む）
+#   perfect_compact*.{bin,json}   完全解析の表の圧縮版（ブラウザ版と同じもの）
+#   alphazero_*.bin               学習した AI の重み
+# 手動で動かした（workflow_dispatch）ときは、リリースは作らず、Actions の成果物（artifact）にだけ置く。
+name: Build Windows app
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # 完全解析の表（圧縮版）。ブラウザ版（pages.yml）と同じキャッシュを使う
+  table:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore perfect table
+        id: table
+        uses: actions/cache@v4
+        with:
+          path: data/pages
+          key: perfect-compact-${{ hashFiles('core/src/**', 'core/include/**', 'core/bindings/**', '!core/include/rl/**', '!core/bindings/rl_bindings.hpp', 'python/dobutsu/solve.py', 'python/dobutsu/compact_table.py') }}
+
+      - uses: astral-sh/setup-uv@v6
+        if: steps.table.outputs.cache-hit != 'true'
+
+      - name: Solve the game and compress the table
+        if: steps.table.outputs.cache-hit != 'true'
+        run: |
+          uv sync
+          uv run dobutsu-solve
+          uv run dobutsu-online-table
+          rm -f data/perfect.bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perfect-compact
+          path: data/pages
+          retention-days: 7
+
+  windows:
+    needs: table
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: perfect-compact
+          path: data/pages
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Build C++ core (MSVC)
+        run: uv sync --group app
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+
+      - name: Build screen (local version)
+        working-directory: web/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Test
+        run: uv run pytest -q
+
+      - name: Build app (PyInstaller)
+        run: uv run python packaging/windows/build.py
+
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/DobutsuShogiAI/DobutsuShogiAI.exe -ArgumentList "--no-browser" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep 1
+            try {
+              $s = Invoke-RestMethod http://localhost:8000/api/status
+              if ($s.perfect -eq "ready") { $ok = $true; break }
+            } catch {}
+          }
+          Stop-Process $p.Id
+          if (-not $ok) { throw "アプリが起動しませんでした" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DobutsuShogiAI-windows
+          path: dist/DobutsuShogiAI-windows.zip
+          retention-days: 14
+
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            dist/DobutsuShogiAI-windows.zip
+            data/pages/perfect_compact.bin
+            data/pages/perfect_compact_index.bin
+            data/pages/perfect_compact_meta.json
+            models/alphazero_dobutsu.bin
+            models/alphazero_kyoto.bin
+            models/alphago_dobutsu.bin
+            LICENSE
+            LICENSE-DATA.md

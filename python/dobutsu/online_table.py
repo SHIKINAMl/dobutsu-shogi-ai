@@ -11,17 +11,17 @@ import argparse
 import json
 from pathlib import Path
 
-from .perfect import default_table_path
+from .perfect import full_table_path
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="完全解析の表を、ブラウザ版用の圧縮版に変換する")
-    ap.add_argument("--src", type=Path, default=default_table_path())
+    ap.add_argument("--src", type=Path, default=full_table_path())
     ap.add_argument("--out", type=Path, default=None, help="出力先（省略時 data/pages）")
     args = ap.parse_args()
     from .compact_table import convert_compact
 
-    out = args.out or default_table_path().parent / "pages"
+    out = args.out or full_table_path().parent / "pages"
     meta = convert_compact(args.src, out)
     print(json.dumps(meta, ensure_ascii=False))
     for p in sorted(out.iterdir()):

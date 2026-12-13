@@ -24,6 +24,11 @@ dev = [
     "numpy>=2",
     "pytest>=8",
 ]
+# Windows のアプリ版を作る：uv sync --group app（packaging/windows/build.py）
+app = [
+    "numpy>=2",
+    "pyinstaller>=6",
+]
 # 強化学習（GPU のある PC 用）：uv sync --group rl
 rl = [
     "numpy>=2",

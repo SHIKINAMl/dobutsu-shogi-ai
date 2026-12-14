@@ -1,6 +1,6 @@
 # 各AIの仕組みと比較
 
-[← README に戻る](../README.md)
+[← README に戻る](../README.md#-ドキュメント読む順番) ／ 前：[探索AIの仕組み](search.md) ／ 次：[ニューラルネットワークと強化学習の基礎](nn_basics.md)
 
 このプロジェクトのAIは6種類です。弱い順に並べると、ランダム → 1手読み → Minimax → AlphaBeta → 手加減AI（強さを調整できる）→ Perfect（完全解析）です。
 すべて共通の `select_move(game)` で呼び出せ、対局画面やAI同士の対局（`dobutsu.arena`）でそのまま差し替えられます。

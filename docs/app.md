@@ -1,6 +1,6 @@
 # Windows のアプリ版
 
-[← README に戻る](../README.md) ／ [解析表の圧縮とWeb公開](compression.md) ／ [アーキテクチャと実装](architecture.md)
+[← README に戻る](../README.md#-ドキュメント読む順番) ／ 前：[対局画面と解析機能](gui.md) ／ 次：[アーキテクチャと実装](architecture.md)
 
 ローカル版（Python のサーバー＋C++ のコア＋画面）を、Python を入れていない Windows でも動くように1つのフォルダにまとめたものです。
 `DobutsuShogiAI.exe` をダブルクリックすると、パソコンの中でサーバーが立ち上がり、ブラウザに対局画面が開きます。

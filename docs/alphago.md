@@ -1,6 +1,6 @@
 # 完全解析から学ぶAI（AlphaGo型）
 
-[← README に戻る](../README.md) ／ [強化学習AI（AlphaZero型）](alphazero.md) ／ [完全解析](solver.md)
+[← README に戻る](../README.md#-ドキュメント読む順番) ／ 前：[強化学習AI（AlphaZero型）](alphazero.md) ／ 次：[京都将棋](kyoto.md)
 
 [AlphaZero型](alphazero.md)は、ルールだけを教え、自己対戦だけで強くなる AI でした。
 ここでは逆に、**完全解析の「正解」をお手本にして学ぶ** AI を作ります。

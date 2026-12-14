@@ -1,6 +1,6 @@
 # 探索AIの仕組み（Minimax・AlphaBeta・評価関数・MCTS）
 
-[← README に戻る](../README.md)
+[← README に戻る](../README.md#-ドキュメント読む順番) ／ 前：[解析表の圧縮とWeb公開](compression.md) ／ 次：[各AIの仕組みと比較](ai.md)
 
 ゲームの AI が「先を読む」仕組みを、このプロジェクトの探索AI（Minimax・AlphaBeta）のコードに沿って説明します。
 あわせて、探索の末端で局面を点数にする **評価関数** をどう決めたか、強化学習AIが使う **MCTS**（モンテカルロ木探索）が AlphaBeta とどう違うかもまとめます。

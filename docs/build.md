@@ -1,6 +1,6 @@
 # ビルドの仕組み（C++ と Python をつなぐ）
 
-[← README に戻る](../README.md) ／ [使っている技術とサービス](tech_stack.md)
+[← README に戻る](../README.md#-ドキュメント読む順番) ／ 前：[使っている技術とサービス](tech_stack.md) ／ 次：[GPU と高速化](performance.md)
 
 このプロジェクトでは、速さが要る部分を C++ で書き、それを Python から `import dobutsu` で使います。
 このページでは、`uv sync` と打ってから `import dobutsu` できるようになるまでに何が起きているかと、

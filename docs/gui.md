@@ -1,6 +1,6 @@
 # 対局画面と解析機能
 
-[← README に戻る](../README.md)
+[← README に戻る](../README.md#-ドキュメント読む順番) ／ 前：[強さの測り方（京都将棋）](strength.md) ／ 次：[Windows のアプリ版](app.md)
 
 対局画面は、ローカル版（`uv run dobutsu-gui`）とブラウザ版（[GitHub Pages](https://shikinaml.github.io/dobutsu-shogi-ai/)）で同じものを使っています。
 画面は4つの部分でできています。

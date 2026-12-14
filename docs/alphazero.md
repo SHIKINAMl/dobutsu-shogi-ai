@@ -1,6 +1,6 @@
 # 強化学習AI（AlphaZero型）
 
-[← README に戻る](../README.md) ／ [使っている技術とサービス](tech_stack.md) ／ [GPU と高速化](performance.md)
+[← README に戻る](../README.md#-ドキュメント読む順番) ／ 前：[ニューラルネットワークと強化学習の基礎](nn_basics.md) ／ 次：[完全解析から学ぶAI（AlphaGo型）](alphago.md)
 
 ルールだけを教え、**自分自身との対局（自己対戦）だけで強くなる** AI を作りました。
 方式は、DeepMind（Google の AI 研究所）の AlphaZero（2017年、囲碁・チェス・将棋）と同じ考え方を、小さなゲーム向けにしたものです。

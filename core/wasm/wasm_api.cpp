@@ -330,18 +330,18 @@ std::string az_load(const std::string& bytes) {
 }
 
 /** 学習したネットと MCTS で simulations 回読んで1手を選ぶ。think と同じ形の JSON（score は root の価値×1000） */
-std::string az_think(const std::string& start, const std::string& moves, int simulations) {
+std::string az_think(const std::string& start, const std::string& moves, int simulations, bool solver) {
   try {
     if (!az_net()) return "{\"error\":\"network is not loaded\"}";
     const Game g = make_game(start, moves);
     if (g.is_over()) return "{\"error\":\"no legal move\"}";
     const auto t0 = std::chrono::steady_clock::now();
     const rl::AZMove<rl::DobutsuTraits> r =
-        rl::az_search<rl::DobutsuTraits>(*az_net(), g.position(), g.keys(), simulations, rng()());
+        rl::az_search<rl::DobutsuTraits>(*az_net(), g.position(), g.keys(), simulations, rng()(), 0.0, solver);
     const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::ostringstream o;
     o << "{\"move\":" << q(r.move.to_string()) << ",\"score\":" << int(std::lround(r.q * 1000))
-      << ",\"depth\":null,\"nodes\":" << r.visits << ",\"seconds\":" << sec << ",\"pv\":" << moves_json(r.pv) << "}";
+      << ",\"depth\":null,\"proof\":" << r.proof << ",\"dist\":" << r.dist << ",\"nodes\":" << r.visits << ",\"seconds\":" << sec << ",\"pv\":" << moves_json(r.pv) << "}";
     return o.str();
   } catch (const std::exception& e) {
     return error_json(e);
@@ -505,18 +505,18 @@ std::string kyoto_analyze(const std::string& start, const std::string& moves, in
 }
 
 /** 京都将棋の強化学習AI（az_think と同じ形の JSON） */
-std::string kyoto_az_think(const std::string& start, const std::string& moves, int simulations) {
+std::string kyoto_az_think(const std::string& start, const std::string& moves, int simulations, bool solver) {
   try {
     if (!az_net(1)) return "{\"error\":\"network is not loaded\"}";
     const kyoto::Game g = kyoto_game(start, moves);
     if (g.is_over()) return "{\"error\":\"no legal move\"}";
     const auto t0 = std::chrono::steady_clock::now();
     const rl::AZMove<rl::KyotoTraits> r =
-        rl::az_search<rl::KyotoTraits>(*az_net(1), g.position(), g.keys(), simulations, rng()());
+        rl::az_search<rl::KyotoTraits>(*az_net(1), g.position(), g.keys(), simulations, rng()(), 0.0, solver);
     const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::ostringstream o;
     o << "{\"move\":" << q(r.move.to_string()) << ",\"score\":" << int(std::lround(r.q * 1000))
-      << ",\"depth\":null,\"nodes\":" << r.visits << ",\"seconds\":" << sec
+      << ",\"depth\":null,\"proof\":" << r.proof << ",\"dist\":" << r.dist << ",\"nodes\":" << r.visits << ",\"seconds\":" << sec
       << ",\"pv\":" << kyoto_moves_json(r.pv) << "}";
     return o.str();
   } catch (const std::exception& e) {

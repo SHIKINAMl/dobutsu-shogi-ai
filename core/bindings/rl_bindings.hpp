@@ -29,18 +29,19 @@ void bind_rl(py::module_ m) {
 
   py::class_<M>(m, "MCTS", "AlphaZero型の MCTS。たくさんの探索木をまとめて進め、葉の評価は Python に任せる")
       .def(py::init([](int num_trees, double c_puct, double fpu_reduction, double dirichlet_alpha,
-                       double noise_fraction, int repetition_limit, uint64_t seed, int threads) {
+                       double noise_fraction, int repetition_limit, uint64_t seed, int threads, bool solver) {
              rl::MCTSConfig cfg;
              cfg.c_puct = c_puct;
              cfg.fpu_reduction = fpu_reduction;
              cfg.dirichlet_alpha = dirichlet_alpha;
              cfg.noise_fraction = noise_fraction;
              cfg.repetition_limit = repetition_limit;
+             cfg.solver = solver;
              return new M(num_trees, cfg, seed, threads);
            }),
            py::arg("num_trees"), py::arg("c_puct") = 1.5, py::arg("fpu_reduction") = 0.2,
            py::arg("dirichlet_alpha") = 0.6, py::arg("noise_fraction") = 0.25, py::arg("repetition_limit") = 3,
-           py::arg("seed") = 0, py::arg("threads") = 1)
+           py::arg("seed") = 0, py::arg("threads") = 1, py::arg("solver") = false)
       .def_property_readonly("num_trees", &M::num_trees)
       .def("set_root", &M::set_root, py::arg("tree"), py::arg("position"),
            py::arg("history") = std::vector<uint64_t>{}, "root を設定する。history は root までの局面キー（root を含む）")
@@ -120,14 +121,16 @@ void bind_rl(py::module_ m) {
       .def("root_q", &M::root_q, py::arg("tree"), "root の平均価値（手番側から見て）")
       .def("root_position", [](const M& self, int t) { return self.root(t).pos; }, py::arg("tree"))
       .def("is_terminal", [](const M& self, int t) { return self.root(t).terminal; }, py::arg("tree"))
+      .def("root_proof", [](const M& self, int t) { return std::make_pair(int(self.root(t).proof), int(self.root(t).dist)); },
+           py::arg("tree"), "solver: root の確定した結果（手番側から見て 1 勝ち・-1 負け・0 未確定）と、決着までの手数")
       .def("node_count", &M::node_count, py::arg("tree"));
 
   m.def("az_search", [](const rl::PolicyValueNet& net, const Position& pos, const std::vector<uint64_t>& history,
-                        int simulations, uint64_t seed, double time_limit) {
+                        int simulations, uint64_t seed, double time_limit, bool solver) {
         rl::AZMove<G> r;
         {
           py::gil_scoped_release release;
-          r = rl::az_search<G>(net, pos, history, simulations, seed, time_limit);
+          r = rl::az_search<G>(net, pos, history, simulations, seed, time_limit, solver);
         }
         py::dict d;
         d["move"] = r.move;
@@ -135,10 +138,13 @@ void bind_rl(py::module_ m) {
         d["visits"] = r.visits;
         d["visit_share"] = r.visit_share;
         d["pv"] = r.pv;
+        d["proof"] = r.proof;
+        d["dist"] = r.dist;
         return d;
       }, py::arg("net"), py::arg("position"), py::arg("history") = std::vector<uint64_t>{},
-      py::arg("simulations") = 200, py::arg("seed") = 0, py::arg("time_limit") = 0.0,
-      "学習したネット（C++ の推論）と MCTS で1手を選ぶ。time_limit（秒）が正なら時間で打ち切る。{move, q, visits, visit_share, pv}");
+      py::arg("simulations") = 200, py::arg("seed") = 0, py::arg("time_limit") = 0.0, py::arg("solver") = true,
+      "学習したネット（C++ の推論）と MCTS で1手を選ぶ。time_limit（秒）が正なら時間で打ち切る。"
+      "solver なら勝ち負けが確定した局面を確定した値で扱う（MCTS-Solver）。{move, q, visits, visit_share, pv, proof, dist}");
 }
 
 // 学習したネットの推論（C++）。ゲームによらないので、1回だけ公開する

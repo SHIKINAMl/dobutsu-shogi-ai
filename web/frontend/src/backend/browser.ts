@@ -73,13 +73,15 @@ const AGENTS: AgentSpec[] = [
   {
     kind: "alphazero", label: "AlphaZero型（強化学習）",
     description: "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い（そのぶん時間がかかる）。",
-    params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 }],
+    params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 },
+      { name: "solver", label: "詰みを読み切る（MCTS-Solver）", type: "bool" as const, default: true, min: null, max: null, step: null }],
     needs_perfect_table: false, available: true,
   },
   {
     kind: "alphago", label: "AlphaGo型（完全解析＋強化学習）",
     description: "完全解析の最善手をまねて学んだあと、自己対戦で鍛えたニューラルネットの直感で、決めた回数だけ先を読む。",
-    params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 }],
+    params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 },
+      { name: "solver", label: "詰みを読み切る（MCTS-Solver）", type: "bool" as const, default: true, min: null, max: null, step: null }],
     needs_perfect_table: false, available: true,
   },
   // 完全解析の表を読む（PERFECT_DATA_URL が設定されているときだけ）
@@ -119,7 +121,8 @@ const KYOTO_AGENTS: AgentSpec[] = [
   {
     kind: "alphazero", label: "AlphaZero型（強化学習）",
     description: "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い（そのぶん時間がかかる）。",
-    params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 }],
+    params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 },
+      { name: "solver", label: "詰みを読み切る（MCTS-Solver）", type: "bool" as const, default: true, min: null, max: null, step: null }],
     needs_perfect_table: false, available: true,
   },
 ];
@@ -134,8 +137,9 @@ function agentName(p: PlayerSpec): string {
     case "minimax": return `minimax(d${d ?? 3})`;
     case "alphabeta": return t > 0 ? `alphabeta(${t}s)` : `alphabeta(d${d ?? 6})`;
     case "teacher": return `teacher(${Math.round(Number(p.params?.accuracy ?? 0.7) * 100)}%,d${p.params?.depth ?? 3})`;
-    case "alphazero": return `alphazero(${Number(p.params?.simulations ?? 200)}回)`;
-    case "alphago": return `alphago(${Number(p.params?.simulations ?? 200)}回)`;
+    case "alphazero":
+    case "alphago":
+      return `${p.kind}(${Number(p.params?.simulations ?? 200)}回${p.params?.solver === false ? "・Solverなし" : ""})`;
     default: return p.kind ?? "AI";
   }
 }
@@ -209,7 +213,7 @@ async function runAi(s: Session) {
       s.thinking = true;
       emit(s);
       const t0 = performance.now();
-      let r: AiInfo & { move?: string; error?: string };
+      let r: AiInfo & { move?: string; error?: string; proof?: number; dist?: number };
       if (s.variant === "dobutsu" && (p.kind === "perfect" || p.kind === "teacher")) {
         const moves = s.moves.join(" ");
         const c = await engine().aux.call<{ key: string; moves: ChildInfo[]; error?: string }>("children", s.start, moves);
@@ -248,7 +252,7 @@ async function runAi(s: Session) {
         const url = kyoto ? kyotoAzModelUrl : p.kind === "alphago" ? agModelUrl : azModelUrl;
         r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
           kyoto ? "kyoto_az_think" : "az_think", url,
-          s.start, s.moves.join(" "), Number(p.params?.simulations ?? 200));
+          s.start, s.moves.join(" "), Number(p.params?.simulations ?? 200), p.params?.solver === false ? 0 : 1);
       } else {
         r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
           method(s.variant, "think"), s.start, s.moves.join(" "), p.kind ?? "", Number(p.params?.depth ?? 6), Number(p.params?.time_limit ?? 0));
@@ -263,7 +267,8 @@ async function runAi(s: Session) {
         break;
       }
       s.moves.push(r.move);
-      s.aiInfo.push({ score: r.score, depth: r.depth, nodes: r.nodes, seconds: r.seconds, pv: r.pv });
+      s.aiInfo.push({ score: r.score, depth: r.depth, nodes: r.nodes, seconds: r.seconds, pv: r.pv,
+        win_in: r.proof === 1 ? r.dist ?? null : null });
       s.version++;
       s.thinking = false;
       await refresh(s);

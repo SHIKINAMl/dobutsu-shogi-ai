@@ -9,7 +9,7 @@ import random
 from functools import partial
 from typing import Any
 
-from ..agents import AgentSpec, ParamSpec
+from ..agents import SOLVER_PARAM, AgentSpec, ParamSpec
 from ..agents.alphazero import AlphaZeroNetAgent, model_available
 from ..agents.base import Agent, MoveInfo
 from . import MATE, Game, Move, Searcher, SearchOptions, evaluate
@@ -132,7 +132,7 @@ if model_available("kyoto"):
     AGENT_SPECS.append(AgentSpec(
         "alphazero", "AlphaZero型（強化学習）",
         "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い。",
-        [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1)]))
+        [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1), SOLVER_PARAM]))
 
 
 def create_agent(kind: str, **params: Any) -> Agent:

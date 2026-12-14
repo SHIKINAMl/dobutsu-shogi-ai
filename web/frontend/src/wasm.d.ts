@@ -14,8 +14,8 @@ declare module "@engine-wasm" {
     /** 強化学習AIの重みファイル（models/alphazero_<game>.bin）の中身を読み込む。どちらのゲーム用かはファイルに書いてある */
     az_load(bytes: Uint8Array): string;
     /** 学習したネット＋MCTS で simulations 回読んで1手を選ぶ（think と同じ形の JSON） */
-    az_think(start: string, moves: string, simulations: number): string;
-    kyoto_az_think(start: string, moves: string, simulations: number): string;
+    az_think(start: string, moves: string, simulations: number, solver: boolean): string;
+    kyoto_az_think(start: string, moves: string, simulations: number, solver: boolean): string;
   }
   const createDobutsu: () => Promise<DobutsuModule>;
   export default createDobutsu;

@@ -56,6 +56,10 @@ class AgentSpec:
         return asdict(self)
 
 
+# 強化学習AI（AlphaZero型・AlphaGo型）の、MCTS-Solver を使うかの切り替え（画面のチェックボックス）。
+# オフにすると、これまでどおりの MCTS（勝ち負けが確定しても平均の値で扱う）になる
+SOLVER_PARAM = ParamSpec("solver", "詰みを読み切る（MCTS-Solver）", "bool", True)
+
 AGENT_SPECS: list[AgentSpec] = [
     AgentSpec("random", "ランダム", "指せる手からでたらめに選ぶ。いちばん弱い。"),
     AgentSpec("greedy", "1手読み", "1手先だけを見て、駒の損得などで手を選ぶ。"),
@@ -75,12 +79,12 @@ if model_available():
     AGENT_SPECS.append(AgentSpec(
         "alphazero", "AlphaZero型（強化学習）",
         "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い。",
-        [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1)]))
+        [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1), SOLVER_PARAM]))
 if alphago_available():
     AGENT_SPECS.append(AgentSpec(
         "alphago", "AlphaGo型（完全解析＋強化学習）",
         "完全解析の最善手をまねて学んだあと、自己対戦で鍛えたニューラルネットの直感で、決めた回数だけ先を読む。",
-        [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1)]))
+        [ParamSpec("simulations", "読む回数", "int", 200, 1, 1600, 1), SOLVER_PARAM]))
 
 
 def create_agent(kind: str, **params: Any) -> Agent:
@@ -95,6 +99,7 @@ def create_agent(kind: str, **params: Any) -> Agent:
 
 __all__ = [
     "AGENTS",
+    "SOLVER_PARAM",
     "AlphaGoNetAgent",
     "AlphaZeroNetAgent",
     "AGENT_SPECS",

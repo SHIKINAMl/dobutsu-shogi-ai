@@ -37,9 +37,14 @@ class AlphaZeroNetAgent(Agent):
     kind = "alphazero"
 
     def __init__(self, simulations: int = 200, model: str | Path | None = None, seed: int = 0,
-                 game: str = "dobutsu", time_limit: float = 0.0) -> None:
-        """time_limit（秒）が正なら、その時間で読むのをやめる（simulations は上限）。"""
+                 game: str = "dobutsu", time_limit: float = 0.0, solver: bool = True) -> None:
+        """time_limit（秒）が正なら、その時間で読むのをやめる（simulations は上限）。
+
+        solver が True なら、勝ち負けが確定した局面を確定した値として扱う（MCTS-Solver）。
+        確定した勝ちは最短で詰める（負けが確定した局面は、ふつうに訪問回数で選ぶ）。False ならこれまでどおりの MCTS。
+        """
         super().__init__()
+        self.solver = bool(solver)
         self.simulations = max(1, int(simulations))
         self.time_limit = float(time_limit)
         self.model = Path(model) if model else model_path(game)
@@ -53,13 +58,16 @@ class AlphaZeroNetAgent(Agent):
 
     @property
     def name(self) -> str:
+        extra = "" if self.solver else ",solver=off"
         if self.time_limit > 0:
-            return f"alphazero({self.time_limit:g}s)"
-        return f"alphazero(sims={self.simulations})"
+            return f"alphazero({self.time_limit:g}s{extra})"
+        return f"alphazero(sims={self.simulations}{extra})"
 
     def select_move(self, game: Any) -> Any:
-        r = self._search(self.net, game.position, list(game.keys), self.simulations, self.seed, self.time_limit)
-        self.last_info = MoveInfo(score=int(round(r["q"] * 1000)), nodes=int(r["visits"]), pv=[str(m) for m in r["pv"]])
+        r = self._search(self.net, game.position, list(game.keys), self.simulations, self.seed, self.time_limit,
+                         self.solver)
+        self.last_info = MoveInfo(score=int(round(r["q"] * 1000)), nodes=int(r["visits"]), pv=[str(m) for m in r["pv"]],
+                                  win_in=int(r["dist"]) if r["proof"] == 1 else None)
         return r["move"]
 
 
@@ -75,14 +83,15 @@ class AlphaGoNetAgent(AlphaZeroNetAgent):
     kind = "alphago"
 
     def __init__(self, simulations: int = 200, model: str | Path | None = None, seed: int = 0,
-                 time_limit: float = 0.0) -> None:
-        super().__init__(simulations, model or ALPHAGO_MODEL_PATH, seed, "dobutsu", time_limit)
+                 time_limit: float = 0.0, solver: bool = True) -> None:
+        super().__init__(simulations, model or ALPHAGO_MODEL_PATH, seed, "dobutsu", time_limit, solver)
 
     @property
     def name(self) -> str:
+        extra = "" if self.solver else ",solver=off"
         if self.time_limit > 0:
-            return f"alphago({self.time_limit:g}s)"
-        return f"alphago(sims={self.simulations})"
+            return f"alphago({self.time_limit:g}s{extra})"
+        return f"alphago(sims={self.simulations}{extra})"
 
 
 def alphago_available() -> bool:

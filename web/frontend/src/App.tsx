@@ -299,6 +299,7 @@ export default function App() {
                 <p className="muted small ai-info">
                   {viewPly}手目のAIの読み：{lastInfo.depth ? `深さ${lastInfo.depth}・` : ""}{lastInfo.nodes.toLocaleString()}局面
                   {lastInfo.seconds != null ? `・${lastInfo.seconds.toFixed(2)}秒` : ""}（評価値 {scoreText(lastInfo.score)}）
+                  {lastInfo.win_in ? `・${lastInfo.win_in}手で勝ちを読み切り` : ""}
                 </p>
               ) : null}
               {game.error && <p className="error">{game.error}</p>}

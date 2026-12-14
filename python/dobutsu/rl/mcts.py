@@ -38,6 +38,7 @@ class MCTSConfig:
     dirichlet_alpha: float = 0.6   # 合法手が10前後なので、AlphaZero（チェス 0.3）より大きめ
     noise_fraction: float = 0.25
     repetition_limit: int = 3
+    solver: bool = False           # MCTS-Solver（勝ち負けが確定した局面を確定した値で扱う。対局用。学習では使わない）
 
 
 def core_module(spec: GameSpec) -> Any:
@@ -55,7 +56,8 @@ class BatchMCTS:
         self.cfg = cfg
         self.core = core_module(spec).MCTS(
             num_trees, c_puct=cfg.c_puct, fpu_reduction=cfg.fpu_reduction, dirichlet_alpha=cfg.dirichlet_alpha,
-            noise_fraction=cfg.noise_fraction, repetition_limit=cfg.repetition_limit, seed=seed, threads=threads)
+            noise_fraction=cfg.noise_fraction, repetition_limit=cfg.repetition_limit, seed=seed, threads=threads,
+            solver=cfg.solver)
         self.evals = 0          # ネットに通した局面の数
         self.eval_calls = 0     # ネットを呼んだ回数
 

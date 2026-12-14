@@ -13,6 +13,17 @@
 // 木の中の手順を合わせて数え、同じ局面が repetition_limit 回目に現れたら、その局面を作った側の負け。
 //
 // Python の参照実装 python/dobutsu/rl/mcts_ref.py と同じ計算をする（同じ評価なら訪問回数も一致する）。
+//
+// MCTSConfig::solver を true にすると、MCTS-Solver（勝ち負けが確定した局面を、平均の値ではなく確定した値として扱う）になる:
+//   - 局面を展開したとき、すべての子局面を作って終局かどうかを調べる（1手で勝てる手・負ける手がすぐ分かる）
+//   - 子のどれかが「相手の負けで確定」なら自分の勝ちで確定、子がすべて「相手の勝ちで確定」なら自分の負けで確定。
+//     決着までの手数（dist）も一緒に持つ（勝ちは最短、負けは最長）
+//   - 確定した局面は、それより下を読まず、確定した値（±1）を戻す。PUCT の Q にも確定した値を使う
+//   - root の勝ちが確定したら読むのをやめ、最短の勝ちを選ぶ。負けが確定したときは、ふつうに読んで訪問回数で選ぶ
+//     （確定した手数は「見つけた勝ち筋」の長さで、最短とは限らないので、最長で粘る手の目安には使えない。
+//      動物将棋で試すと、手数で選ぶより訪問回数で選ぶほうが、完全解析の「最長で粘る手」と合った）
+//   - root では、相手の勝ちが確定した手を、ほかに望みのある手があれば選ばない（choose の説明）
+// 学習（自己対戦）では使わず、対局（az_search）で使う。参照実装と同じ計算になるのは solver が false のとき。
 #pragma once
 
 #include <algorithm>
@@ -111,6 +122,7 @@ struct MCTSConfig {
   double dirichlet_alpha = 0.6;
   double noise_fraction = 0.25;
   int repetition_limit = 3;
+  bool solver = false;          // MCTS-Solver（上の説明）
 };
 
 // 終局なら、手番側から見た価値（勝ち 1・負け -1）。続いていれば 0 を返し、ended を false にする
@@ -149,6 +161,8 @@ class BatchMCTS {
     double v_net = 0.0;   // ネットの価値
     double n_sum = 0.0;   // 子の訪問回数の合計（= この局面の訪問回数）
     double w_sum = 0.0;
+    int8_t proof = 0;     // solver: 手番側から見て 1 = 勝ちで確定、-1 = 負けで確定、0 = 未確定
+    int16_t dist = 0;     // solver: 確定したときの、決着までの手数
   };
 
   struct Tree {
@@ -226,7 +240,7 @@ class BatchMCTS {
       tr.target = simulations;
       tr.pending = -1;
       tr.finished = false;
-      if (tr.nodes[0].terminal || tr.nodes[0].n_sum >= simulations) {
+      if (done(tr.nodes[0], simulations)) {
         finished_.push_back(t);
         continue;
       }
@@ -277,9 +291,10 @@ class BatchMCTS {
         tr.noise_pending = false;
       }
       const Node& nd = tr.nodes[leaf];
-      backup(tr, nd.terminal ? nd.value : double(values[i]));
+      const double v = nd.terminal ? nd.value : (cfg_.solver && nd.proof != 0) ? double(nd.proof) : double(values[i]);
+      backup(tr, v);
       tr.pending = -1;
-      if (tr.nodes[0].terminal || tr.nodes[0].n_sum >= tr.target) tr.finished = true;
+      if (done(tr.nodes[0], tr.target)) tr.finished = true;
     });
     collect_finished();
   }
@@ -293,7 +308,15 @@ class BatchMCTS {
 
   double root_q(int t) const {
     const Node& r = root(t);
+    if (r.proof != 0) return double(r.proof);
     return r.n_sum > 0 ? r.w_sum / r.n_sum : r.v_net;
+  }
+
+  // root の i 番目の手の子局面（まだ作っていなければ nullptr）
+  const Node* root_child(int t, int i) const {
+    const Tree& tr = trees_.at(t);
+    const int32_t c = tr.edges[tr.nodes[0].edge_begin + i].child;
+    return c >= 0 ? &tr.nodes[c] : nullptr;
   }
 
   // 訪問回数の割合を num_actions 長の配列に書く（学習の方策の目標）
@@ -311,7 +334,22 @@ class BatchMCTS {
     const Node& r = tr.nodes[0];
     if (!r.expanded || r.edge_count == 0) throw std::logic_error("root is not expanded");
     const Edge* e = tr.edges.data() + r.edge_begin;
+    if (cfg_.solver) {
+      const int i = choose_proven(tr);
+      if (i >= 0) return i;
+    }
     if (temperature <= 1e-6) {
+      if (cfg_.solver) {
+        // 相手の勝ちが確定した手は、ほかに望みのある手（平均の値が kHopeless より上）があれば選ばない。
+        // すでに負けている局面では、どの手も負けなので、ふつうに訪問回数で選ぶ（最長で粘る手は、深く読まれて
+        // 先に「負けが確定」しやすいので、外すとかえって早く負ける手を選んでしまう）
+        int best = -1;
+        for (int i = 0; i < r.edge_count; ++i) {
+          if (child_proof(tr, e[i]) == 1) continue;
+          if (best < 0 || e[i].n > e[best].n || (e[i].n == e[best].n && e[i].prior > e[best].prior)) best = i;
+        }
+        if (best >= 0 && e[best].n > 0 && e[best].w / e[best].n > kHopeless) return best;
+      }
       int best = 0;
       for (int i = 1; i < r.edge_count; ++i) {
         if (e[i].n > e[best].n || (e[i].n == e[best].n && e[i].prior > e[best].prior)) best = i;
@@ -330,6 +368,66 @@ class BatchMCTS {
   Tree& tree(int t) {
     if (t < 0 || t >= int(trees_.size())) throw std::out_of_range("tree index");
     return trees_[t];
+  }
+
+  static constexpr double kHopeless = -0.8;  // solver: これ以下の平均の値の手は「望みがない」とみなす
+
+  // 読み終わったか（終局・勝ちが確定した root、または目標の訪問回数）
+  bool done(const Node& r, int target) const {
+    return r.terminal || (cfg_.solver && r.proof == 1) || r.n_sum >= target;
+  }
+
+  // 子局面の確定した結果（子の手番側から見て。子をまだ作っていなければ 0）
+  int child_proof(const Tree& tr, const Edge& e) const {
+    return e.child >= 0 ? tr.nodes[e.child].proof : 0;
+  }
+
+  // root の勝ちが確定していれば、最短で勝つ手を返す（同じ手数なら多く読んだ手）。確定していなければ -1。
+  // 負けが確定したときは -1 を返し、ふつうに訪問回数で選ぶ（上の説明）
+  int choose_proven(const Tree& tr) const {
+    const Node& r = tr.nodes[0];
+    if (r.proof != 1) return -1;
+    const Edge* e = tr.edges.data() + r.edge_begin;
+    int best = -1;
+    for (int i = 0; i < r.edge_count; ++i) {
+      if (e[i].child < 0) continue;
+      const Node& c = tr.nodes[e[i].child];
+      if (c.proof != -1) continue;
+      if (best < 0 || c.dist < tr.nodes[e[best].child].dist ||
+          (c.dist == tr.nodes[e[best].child].dist && e[i].n > e[best].n))
+        best = i;
+    }
+    return best;
+  }
+
+  // 子の確定した結果から、node の結果を決め直す（solver）
+  void update_proof(Tree& tr, int32_t node) {
+    Node& nd = tr.nodes[node];
+    if (nd.terminal || !nd.expanded || nd.edge_count == 0) return;
+    bool all_lost = true;  // すべての子が「子の手番側の勝ち」で確定
+    int win = -1, lose = -1;
+    for (int i = 0; i < nd.edge_count; ++i) {
+      const Edge& e = tr.edges[nd.edge_begin + i];
+      if (e.child < 0) {
+        all_lost = false;
+        continue;
+      }
+      const Node& c = tr.nodes[e.child];
+      if (c.proof == -1) {
+        win = win < 0 ? c.dist + 1 : std::min(win, c.dist + 1);
+      } else if (c.proof == 1) {
+        lose = std::max(lose, c.dist + 1);
+      } else {
+        all_lost = false;
+      }
+    }
+    if (win >= 0) {
+      nd.proof = 1;
+      nd.dist = int16_t(win);
+    } else if (all_lost) {
+      nd.proof = -1;
+      nd.dist = int16_t(lose);
+    }
   }
 
   // 読んでいる途中の木は変えられない（読み終わるのを待つ）
@@ -390,7 +488,8 @@ class BatchMCTS {
     int best = 0;
     double best_score = -1e300;
     for (int i = 0; i < nd.edge_count; ++i) {
-      const double q = e[i].n > 0 ? e[i].w / e[i].n : fpu;
+      double q = e[i].n > 0 ? e[i].w / e[i].n : fpu;
+      if (cfg_.solver && e[i].child >= 0 && tr.nodes[e[i].child].proof != 0) q = -double(tr.nodes[e[i].child].proof);
       const double u = cfg_.c_puct * e[i].prior * (sq / (1.0 + e[i].n));
       const double s = q + u;
       if (s > best_score) {  // 同点なら先の手（numpy の argmax と同じ）
@@ -405,6 +504,10 @@ class BatchMCTS {
     const int32_t ei = tr.nodes[node].edge_begin + i;
     if (tr.edges[ei].child >= 0) return tr.edges[ei].child;
     Node c = make_node(tr.nodes[node].pos.after(tr.edges[ei].move));
+    if (c.terminal) {
+      c.proof = c.value > 0 ? 1 : -1;
+      c.dist = 0;
+    }
     if (!c.terminal && cfg_.repetition_limit > 0) {
       auto it = tr.hist.find(c.key);
       int count = it == tr.hist.end() ? 0 : it->second;
@@ -413,6 +516,8 @@ class BatchMCTS {
         // この局面を作った側（親の手番）の負け = 子の手番側の勝ち
         c.terminal = true;
         c.value = 1.0;
+        c.proof = 1;
+        c.dist = 0;
       }
     }
     tr.nodes.push_back(c);
@@ -424,14 +529,16 @@ class BatchMCTS {
   // 評価の要る葉が見つかるか、読み終わるまで下る（終局の葉はその場で値を戻して、もう一度下る）
   void select_one(Tree& tr) {
     while (true) {
-      if (tr.nodes[0].terminal || tr.nodes[0].n_sum >= tr.target) {
+      if (done(tr.nodes[0], tr.target)) {
         tr.finished = true;
         return;
       }
       tr.path.clear();
       tr.path_keys.clear();
       int32_t node = 0;
-      while (tr.nodes[node].expanded && !tr.nodes[node].terminal) {
+      // 確定した局面より下は読まない（root は、負けが確定しても読み続けるので除く）
+      while (tr.nodes[node].expanded && !tr.nodes[node].terminal &&
+             !(cfg_.solver && node != 0 && tr.nodes[node].proof != 0)) {
         const int i = select_child(tr, tr.nodes[node]);
         tr.path.emplace_back(node, i);
         node = child_of(tr, node, i);
@@ -439,6 +546,10 @@ class BatchMCTS {
       }
       if (tr.nodes[node].terminal) {
         backup(tr, tr.nodes[node].value);
+        continue;
+      }
+      if (cfg_.solver && node != 0 && tr.nodes[node].proof != 0) {  // 確定した局面は、その値を戻す
+        backup(tr, double(tr.nodes[node].proof));
         continue;
       }
       tr.pending = node;
@@ -455,6 +566,8 @@ class BatchMCTS {
     if (k == 0) {  // 指す手がない（通常は status で終局になっている）
       nd.terminal = true;
       nd.value = -1.0;
+      nd.proof = -1;
+      nd.dist = 0;
       return;
     }
     nd.edge_begin = int32_t(tr.edges.size());
@@ -474,6 +587,11 @@ class BatchMCTS {
       sum += e.prior;
     }
     for (int i = 0; i < k; ++i) tr.edges[nd.edge_begin + i].prior /= sum;
+    if (cfg_.solver) {
+      // すべての子局面を作って終局かどうかを調べ、この局面の結果が確定するかを見る
+      for (int i = 0; i < k; ++i) child_of(tr, node, i);
+      update_proof(tr, node);
+    }
   }
 
   void apply_noise(Tree& tr) {
@@ -501,6 +619,7 @@ class BatchMCTS {
       e.w += v;
       nd.n_sum += 1.0;
       nd.w_sum += v;
+      if (cfg_.solver) update_proof(tr, it->first);
     }
     tr.path.clear();
   }

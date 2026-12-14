@@ -104,13 +104,13 @@ def test_cpp_net_float16_close(torch_net):
 
 
 def test_one_simulation_picks_policy_argmax_random_net(torch_net):
-    """読む回数が1なら、合法手のうちネットの方策がいちばん高い手を選ぶ（学習前のネットで、両ゲーム）。"""
+    """読む回数が1で solver なしなら、合法手のうちネットの方策がいちばん高い手を選ぶ（学習前のネットで、両ゲーム）。"""
     from dobutsu.rl.export import to_bytes
 
     game, net = torch_net
     cn = _core.AZNet(to_bytes(net, "float32"))
     for g in random_positions(game, 20, seed=3):
-        r = CORE[game].az_search(cn, g.position, list(g.keys), 1, 0)
+        r = CORE[game].az_search(cn, g.position, list(g.keys), 1, 0, solver=False)
         assert r["move"] == _policy_argmax(game, cn, g)
 
 
@@ -148,12 +148,12 @@ def test_shipped_model_loads(game):
 
 @pytest.mark.parametrize("game", [pytest.param(g, marks=_needs_model(g)) for g in GAMES])
 def test_one_simulation_picks_policy_argmax(game):
-    """読む回数が1なら、合法手のうちネットの方策がいちばん高い手を選ぶ。"""
+    """読む回数が1で solver なしなら、合法手のうちネットの方策がいちばん高い手を選ぶ。"""
     np = pytest.importorskip("numpy")
 
     net = _core.AZNet(model_path(game).read_bytes())
     for g in random_positions(game, 30, seed=2):
-        r = CORE[game].az_search(net, g.position, list(g.keys), 1, 0)
+        r = CORE[game].az_search(net, g.position, list(g.keys), 1, 0, solver=False)
         assert r["move"] == _policy_argmax(game, net, g)
         assert r["visits"] == 1
         assert np.isfinite(r["q"])
@@ -171,7 +171,7 @@ def test_alphazero_agent_plays_a_game(game):
         m = ai.select_move(g)
         assert m in g.position.legal_moves()
         g.play(m)
-    assert a.last_info.nodes == 16
+    assert 1 <= a.last_info.nodes <= 16  # 勝ち負けが確定すると、そこで読むのをやめる（MCTS-Solver）
 
 
 def test_alphago_agent_uses_its_own_weights():
@@ -189,4 +189,55 @@ def test_alphago_agent_uses_its_own_weights():
         m = a.select_move(g)
         assert m in g.position.legal_moves()
         g.play(m)
-    assert a.last_info.nodes == 16
+    assert 1 <= a.last_info.nodes <= 16  # 勝ち負けが確定すると、そこで読むのをやめる（MCTS-Solver）
+
+
+# ---------- MCTS-Solver（勝ち負けが確定した局面を、確定した値で扱う） ----------
+
+
+def _mate_distance(game, g, depth):
+    """AlphaBeta で depth 手まで読み、手番側の勝ちが確定していれば決着までの手数（なければ None）。"""
+    o = CORE[game].SearchOptions()
+    o.max_depth = depth
+    if game == "dobutsu":
+        r = _core.Searcher().search(g.position, list(g.keys), o)
+    else:
+        r = _core.kyoto.Searcher().search_game(g, o)
+    mate = CORE[game].MATE
+    return mate - r.score if r.score >= CORE[game].MATE_BOUND else None
+
+
+@pytest.mark.parametrize("game", [pytest.param(g, marks=_needs_model(g)) for g in GAMES])
+def test_solver_always_takes_a_win_in_one(game):
+    """1手で勝てる局面では、solver は必ずその手を指し、勝ちが確定したと返す（読む回数が少なくても）。"""
+    net = _core.AZNet(model_path(game).read_bytes())
+    found = 0
+    for g in random_positions(game, 300, seed=5):
+        if _mate_distance(game, g, 2) != 1:
+            continue
+        found += 1
+        r = CORE[game].az_search(net, g.position, list(g.keys), 8, 0, solver=True)
+        assert (r["proof"], r["dist"]) == (1, 1)
+        mover = g.position.side_to_move
+        g.play(r["move"])
+        assert g.is_over and g.position.status.name == ("SENTE_WIN" if mover.name == "SENTE" else "GOTE_WIN")
+    assert found >= 5
+
+
+@pytest.mark.parametrize("game", GAMES)
+def test_training_mcts_does_not_use_the_solver_by_default(game):
+    """学習（自己対戦）の MCTS は、これまでどおり solver なし（参照実装と同じ計算）。"""
+    from dobutsu.rl.mcts import MCTSConfig
+
+    assert MCTSConfig().solver is False
+
+
+def test_solver_can_be_switched_off_from_the_agent_specs():
+    """画面の対局者の設定に、solver のオン・オフがある（既定はオン）。"""
+    for specs in (AGENT_SPECS, ky_agents.AGENT_SPECS):
+        for s in specs:
+            if s.kind in ("alphazero", "alphago"):
+                p = {q.name: q for q in s.params}["solver"]
+                assert p.type == "bool" and p.default is True
+    a = create_agent("alphazero", simulations=4, solver=False)
+    assert a.solver is False and "solver=off" in a.name

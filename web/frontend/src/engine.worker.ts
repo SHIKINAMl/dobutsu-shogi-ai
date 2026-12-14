@@ -40,10 +40,10 @@ self.onmessage = async (ev: MessageEvent<{ id: number; method: "state" | "think"
   try {
     const m = await ready;
     if (method === "az_think" || method === "kyoto_az_think") {
-      // args: 重みファイルの URL, 開始局面, 指し手, 読む回数
-      const [url, start, moves, sims] = args;
+      // args: 重みファイルの URL, 開始局面, 指し手, 読む回数, MCTS-Solver を使うか（1 / 0）
+      const [url, start, moves, sims, solver] = args;
       await loadAz(method, String(url));
-      self.postMessage({ id, result: JSON.parse(m[method](String(start), String(moves), Number(sims))) });
+      self.postMessage({ id, result: JSON.parse(m[method](String(start), String(moves), Number(sims), Number(solver ?? 1) !== 0)) });
       return;
     }
     const fn = m[method] as (...a: (string | number)[]) => string;

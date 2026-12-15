@@ -23,6 +23,7 @@
 #include "kyoto/search.hpp"
 #include "rl/az_player.hpp"
 #include "rl/net.hpp"
+#include "rl/pure_mcts.hpp"
 
 using namespace dobutsu;
 
@@ -526,6 +527,35 @@ std::string kyoto_az_think(const std::string& start, const std::string& moves, i
 
 }  // namespace
 
+/** 純粋な MCTS（ネットなし。でたらめな対局で葉を評価する）で1手を選ぶ。game は 0（動物将棋）か 1（京都将棋）。az_think と同じ形の JSON */
+std::string mcts_think(int game, const std::string& start, const std::string& moves, int simulations, int playouts,
+                       bool solver) {
+  try {
+    const auto t0 = std::chrono::steady_clock::now();
+    std::ostringstream o;
+    auto out = [&](const auto& r, const std::string& pv) {
+      const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      o << "{\"move\":" << q(r.move.to_string()) << ",\"score\":" << int(std::lround(r.q * 1000))
+        << ",\"depth\":null,\"proof\":" << r.proof << ",\"dist\":" << r.dist << ",\"nodes\":" << r.visits
+        << ",\"seconds\":" << sec << ",\"pv\":" << pv << "}";
+    };
+    if (game == 1) {
+      const kyoto::Game g = kyoto_game(start, moves);
+      if (g.is_over()) return "{\"error\":\"no legal move\"}";
+      const auto r = rl::pure_mcts_search<rl::KyotoTraits>(g.position(), g.keys(), simulations, rng()(), 0.0, solver, playouts);
+      out(r, kyoto_moves_json(r.pv));
+    } else {
+      const Game g = make_game(start, moves);
+      if (g.is_over()) return "{\"error\":\"no legal move\"}";
+      const auto r = rl::pure_mcts_search<rl::DobutsuTraits>(g.position(), g.keys(), simulations, rng()(), 0.0, solver, playouts);
+      out(r, moves_json(r.pv));
+    }
+    return o.str();
+  } catch (const std::exception& e) {
+    return error_json(e);
+  }
+}
+
 EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("state", &state);
   emscripten::function("think", &think);
@@ -540,4 +570,5 @@ EMSCRIPTEN_BINDINGS(dobutsu) {
   emscripten::function("kyoto_think", &kyoto_think);
   emscripten::function("kyoto_analyze", &kyoto_analyze);
   emscripten::function("kyoto_az_think", &kyoto_az_think);
+  emscripten::function("mcts_think", &mcts_think);
 }

@@ -12,6 +12,7 @@ from typing import Any
 from .alphazero import AlphaGoNetAgent, AlphaZeroNetAgent, alphago_available, model_available
 from .base import Agent, MoveInfo
 from .perfect import PerfectAgent
+from .pure_mcts import PureMCTSAgent
 from .search import AlphaBetaAgent, MinimaxAgent
 from .simple import GreedyAgent, RandomAgent
 from .teacher import TeacherAgent
@@ -23,6 +24,7 @@ AGENTS: dict[str, type[Agent]] = {
     "alphabeta": AlphaBetaAgent,
     "perfect": PerfectAgent,  # 完全解析の表が必要（uv run dobutsu-solve）
     "teacher": TeacherAgent,  # 完全解析の表が必要
+    "mcts": PureMCTSAgent,  # ネットを使わない純粋な MCTS
     "alphazero": AlphaZeroNetAgent,  # 強化学習で学習したネット（models/alphazero_dobutsu.bin）
     "alphago": AlphaGoNetAgent,  # 完全解析をまねてから強化学習したネット（models/alphago_dobutsu.bin）
 }
@@ -68,6 +70,9 @@ AGENT_SPECS: list[AgentSpec] = [
     AgentSpec("alphabeta", "AlphaBeta", "むだな読みを省いて深く読む。探索AIでいちばん強い。",
               [ParamSpec("depth", "読む深さ", "int", 6, 1, 20, 1),
                ParamSpec("time_limit", "1手の時間（秒）", "float", 0.0, 0.0, 5.0, 0.1)]),
+    AgentSpec("mcts", "純粋なMCTS（ネットなし）", "ネットを使わず、でたらめに終局まで指した勝率だけで手を選ぶ。学習が要らない。読む回数が多いほど強い。",
+              [ParamSpec("simulations", "読む回数", "int", 1000, 10, 20000, 10),
+               ParamSpec("playouts", "1局面のでたらめな対局の数", "int", 4, 1, 32, 1), SOLVER_PARAM]),
     AgentSpec("teacher", "手加減AI", "決めた割合だけ完全解析の最善手を指し、それ以外は決めた深さまで読んで指す。強さを調整できる。",
               [ParamSpec("accuracy", "完全解析どおりに指す割合", "float", 0.7, 0.0, 1.0, 0.05),
                ParamSpec("depth", "外したときの読みの深さ", "int", 3, 1, 6, 1)], True),

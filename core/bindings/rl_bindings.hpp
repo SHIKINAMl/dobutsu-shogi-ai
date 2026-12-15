@@ -10,6 +10,7 @@
 #include "rl/az_player.hpp"
 #include "rl/mcts.hpp"
 #include "rl/net.hpp"
+#include "rl/pure_mcts.hpp"
 
 namespace rl_bind {
 
@@ -145,6 +146,25 @@ void bind_rl(py::module_ m) {
       py::arg("simulations") = 200, py::arg("seed") = 0, py::arg("time_limit") = 0.0, py::arg("solver") = true,
       "学習したネット（C++ の推論）と MCTS で1手を選ぶ。time_limit（秒）が正なら時間で打ち切る。"
       "solver なら勝ち負けが確定した局面を確定した値で扱う（MCTS-Solver）。{move, q, visits, visit_share, pv, proof, dist}");
+
+  m.def("pure_mcts_search", [](const Position& pos, const std::vector<uint64_t>& history, int simulations,
+                               uint64_t seed, double time_limit, bool solver, int playouts) {
+        rl::AZMove<G> r;
+        {
+          py::gil_scoped_release release;
+          r = rl::pure_mcts_search<G>(pos, history, simulations, seed, time_limit, solver, playouts);
+        }
+        py::dict d;
+        d["move"] = r.move;
+        d["q"] = r.q;
+        d["visits"] = r.visits;
+        d["pv"] = r.pv;
+        d["proof"] = r.proof;
+        d["dist"] = r.dist;
+        return d;
+      }, py::arg("position"), py::arg("history") = std::vector<uint64_t>{}, py::arg("simulations") = 1000,
+      py::arg("seed") = 0, py::arg("time_limit") = 0.0, py::arg("solver") = true, py::arg("playouts") = 4,
+      "純粋な MCTS（ネットなし。でたらめな対局で葉を評価する）で1手を選ぶ。{move, q, visits, pv, proof, dist}");
 }
 
 // 学習したネットの推論（C++）。ゲームによらないので、1回だけ公開する

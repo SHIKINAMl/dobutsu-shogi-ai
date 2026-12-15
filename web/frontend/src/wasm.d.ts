@@ -16,6 +16,8 @@ declare module "@engine-wasm" {
     /** 学習したネット＋MCTS で simulations 回読んで1手を選ぶ（think と同じ形の JSON） */
     az_think(start: string, moves: string, simulations: number, solver: boolean): string;
     kyoto_az_think(start: string, moves: string, simulations: number, solver: boolean): string;
+    /** 純粋な MCTS（ネットなし）。game は 0（動物将棋）か 1（京都将棋） */
+    mcts_think(game: number, start: string, moves: string, simulations: number, playouts: number, solver: number): string;
   }
   const createDobutsu: () => Promise<DobutsuModule>;
   export default createDobutsu;

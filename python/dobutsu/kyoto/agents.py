@@ -12,6 +12,7 @@ from typing import Any
 from ..agents import SOLVER_PARAM, AgentSpec, ParamSpec
 from ..agents.alphazero import AlphaZeroNetAgent, model_available
 from ..agents.base import Agent, MoveInfo
+from ..agents.pure_mcts import PureMCTSAgent
 from . import MATE, Game, Move, Searcher, SearchOptions, evaluate
 
 
@@ -114,6 +115,7 @@ AGENTS: dict[str, Any] = {  # 種類の名前 → AI を作る関数（クラス
     "greedy": GreedyAgent,
     "minimax": MinimaxAgent,
     "alphabeta": AlphaBetaAgent,
+    "mcts": partial(PureMCTSAgent, game="kyoto"),  # ネットを使わない純粋な MCTS
     "alphazero": partial(AlphaZeroNetAgent, game="kyoto"),  # 強化学習で学習したネット（models/alphazero_kyoto.bin）
 }
 
@@ -125,6 +127,9 @@ AGENT_SPECS: list[AgentSpec] = [
     AgentSpec("alphabeta", "AlphaBeta", "むだな読みを省いて深く読む。探索AIでいちばん強い。",
               [ParamSpec("depth", "読む深さ", "int", 4, 1, 8, 1),
                ParamSpec("time_limit", "1手の時間（秒）", "float", 0.0, 0.0, 5.0, 0.1)]),
+    AgentSpec("mcts", "純粋なMCTS（ネットなし）", "ネットを使わず、でたらめに終局まで指した勝率だけで手を選ぶ。学習が要らない。読む回数が多いほど強い。",
+              [ParamSpec("simulations", "読む回数", "int", 1000, 10, 20000, 10),
+               ParamSpec("playouts", "1局面のでたらめな対局の数", "int", 4, 1, 32, 1), SOLVER_PARAM]),
 ]
 
 # 強化学習AI（学習したネットの重みファイルがあるときだけ）

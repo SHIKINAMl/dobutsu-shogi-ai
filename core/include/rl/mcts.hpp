@@ -280,6 +280,12 @@ class BatchMCTS {
     return int(pending_.size());
   }
 
+  // gather() で返した k 番目の葉の局面（ネットの代わりに、プレイアウトで評価するときに使う）
+  const Position& pending_position(int k) const {
+    const Tree& tr = trees_.at(pending_.at(k));
+    return tr.nodes[tr.pending].pos;
+  }
+
   // gather() で返した葉の評価（logits: leaves × num_actions、values: leaves）を受け取り、展開して値を戻す
   void scatter(const float* logits, const float* values) {
     parallel_for(int(pending_.size()), [&](int i) {

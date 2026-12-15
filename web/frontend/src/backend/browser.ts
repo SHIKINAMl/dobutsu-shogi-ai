@@ -22,7 +22,7 @@ export const backendInfo: { mode: "server" | "browser"; perfectOnline: boolean }
 // ---------- Worker の呼び出し ----------
 
 type Method = "state" | "think" | "analyze" | "children" | "ranked_child_key" | "position_keys"
-  | "kyoto_state" | "kyoto_think" | "kyoto_analyze" | "az_think" | "kyoto_az_think";
+  | "kyoto_state" | "kyoto_think" | "kyoto_analyze" | "az_think" | "kyoto_az_think" | "mcts_think";
 type Variant = "dobutsu" | "kyoto";
 
 class EngineWorker {
@@ -68,6 +68,14 @@ const AGENTS: AgentSpec[] = [
       { name: "depth", label: "読む深さ", type: "int", default: 6, min: 1, max: 16, step: 1 },
       { name: "time_limit", label: "1手の時間（秒）", type: "float", default: 0, min: 0, max: 5, step: 0.1 },
     ],
+    needs_perfect_table: false, available: true,
+  },
+  {
+    kind: "mcts", label: "純粋なMCTS（ネットなし）",
+    description: "ネットを使わず、でたらめに終局まで指した勝率だけで手を選ぶ。学習が要らない。読む回数が多いほど強い。",
+    params: [{ name: "simulations", label: "読む回数", type: "int", default: 1000, min: 10, max: 20000, step: 10 },
+      { name: "playouts", label: "1局面のでたらめな対局の数", type: "int", default: 4, min: 1, max: 32, step: 1 },
+      { name: "solver", label: "詰みを読み切る（MCTS-Solver）", type: "bool" as const, default: true, min: null, max: null, step: null }],
     needs_perfect_table: false, available: true,
   },
   {
@@ -119,6 +127,14 @@ const KYOTO_AGENTS: AgentSpec[] = [
     needs_perfect_table: false, available: true,
   },
   {
+    kind: "mcts", label: "純粋なMCTS（ネットなし）",
+    description: "ネットを使わず、でたらめに終局まで指した勝率だけで手を選ぶ。学習が要らない。読む回数が多いほど強い。",
+    params: [{ name: "simulations", label: "読む回数", type: "int", default: 1000, min: 10, max: 20000, step: 10 },
+      { name: "playouts", label: "1局面のでたらめな対局の数", type: "int", default: 4, min: 1, max: 32, step: 1 },
+      { name: "solver", label: "詰みを読み切る（MCTS-Solver）", type: "bool" as const, default: true, min: null, max: null, step: null }],
+    needs_perfect_table: false, available: true,
+  },
+  {
     kind: "alphazero", label: "AlphaZero型（強化学習）",
     description: "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い（そのぶん時間がかかる）。",
     params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 },
@@ -137,6 +153,7 @@ function agentName(p: PlayerSpec): string {
     case "minimax": return `minimax(d${d ?? 3})`;
     case "alphabeta": return t > 0 ? `alphabeta(${t}s)` : `alphabeta(d${d ?? 6})`;
     case "teacher": return `teacher(${Math.round(Number(p.params?.accuracy ?? 0.7) * 100)}%,d${p.params?.depth ?? 3})`;
+    case "mcts": return `mcts(${Number(p.params?.simulations ?? 1000)}回${p.params?.solver === false ? "・Solverなし" : ""})`;
     case "alphazero":
     case "alphago":
       return `${p.kind}(${Number(p.params?.simulations ?? 200)}回${p.params?.solver === false ? "・Solverなし" : ""})`;
@@ -247,6 +264,10 @@ async function runAi(s: Session) {
           // 表にない局面（手加減AIがライオンを取らなかった後など）は、AlphaBeta に任せる
           r = await engine().ai.call<AiInfo & { move?: string; error?: string }>("think", s.start, moves, "alphabeta", 8, 0);
         }
+      } else if (p.kind === "mcts") {
+        r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
+          "mcts_think", s.variant === "kyoto" ? 1 : 0, s.start, s.moves.join(" "),
+          Number(p.params?.simulations ?? 1000), Number(p.params?.playouts ?? 4), p.params?.solver === false ? 0 : 1);
       } else if (p.kind === "alphazero" || p.kind === "alphago") {
         const kyoto = s.variant === "kyoto";
         const url = kyoto ? kyotoAzModelUrl : p.kind === "alphago" ? agModelUrl : azModelUrl;

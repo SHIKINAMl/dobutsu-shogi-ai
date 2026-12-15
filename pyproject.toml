@@ -34,6 +34,10 @@ rl = [
     "numpy>=2",
     "torch>=2.9",
 ]
+# LLM の AI で Claude の API を使う：uv sync --group llm（Ollama だけなら不要）
+llm = [
+    "anthropic>=0.75",
+]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cuda" }

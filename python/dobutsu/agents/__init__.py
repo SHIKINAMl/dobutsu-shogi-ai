@@ -12,6 +12,7 @@ from typing import Any
 from .alphazero import AlphaGoNetAgent, AlphaZeroNetAgent, alphago_available, model_available
 from .base import Agent, MoveInfo
 from .perfect import PerfectAgent
+from .llm import LLMAgent
 from .pure_mcts import PureMCTSAgent
 from .search import AlphaBetaAgent, MinimaxAgent
 from .simple import GreedyAgent, RandomAgent
@@ -25,6 +26,7 @@ AGENTS: dict[str, type[Agent]] = {
     "perfect": PerfectAgent,  # 完全解析の表が必要（uv run dobutsu-solve）
     "teacher": TeacherAgent,  # 完全解析の表が必要
     "mcts": PureMCTSAgent,  # ネットを使わない純粋な MCTS
+    "llm": LLMAgent,  # 言語モデルに手を選ばせる（Ollama か Claude の API）
     "alphazero": AlphaZeroNetAgent,  # 強化学習で学習したネット（models/alphazero_dobutsu.bin）
     "alphago": AlphaGoNetAgent,  # 完全解析をまねてから強化学習したネット（models/alphago_dobutsu.bin）
 }
@@ -73,6 +75,10 @@ AGENT_SPECS: list[AgentSpec] = [
     AgentSpec("mcts", "純粋なMCTS（ネットなし）", "ネットを使わず、でたらめに終局まで指した勝率だけで手を選ぶ。学習が要らない。読む回数が多いほど強い。",
               [ParamSpec("simulations", "読む回数", "int", 1000, 10, 20000, 10),
                ParamSpec("playouts", "1局面のでたらめな対局の数", "int", 4, 1, 32, 1), SOLVER_PARAM]),
+    AgentSpec("llm", "LLM（言語モデル）", "局面を文章で渡し、言語モデルに手と理由を答えさせる。強くはないが、理由を言葉で説明する。"
+              "環境変数 DOBUTSU_LLM で ollama（無料・既定）か anthropic（自分のキー・有料）を選ぶ。",
+              [ParamSpec("smart", "賢いモデルを使う（料金が上がる）", "bool", False),
+               ParamSpec("max_calls", "1局で呼ぶ回数の上限", "int", 60, 1, 300, 1)]),
     AgentSpec("teacher", "手加減AI", "決めた割合だけ完全解析の最善手を指し、それ以外は決めた深さまで読んで指す。強さを調整できる。",
               [ParamSpec("accuracy", "完全解析どおりに指す割合", "float", 0.7, 0.0, 1.0, 0.05),
                ParamSpec("depth", "外したときの読みの深さ", "int", 3, 1, 6, 1)], True),

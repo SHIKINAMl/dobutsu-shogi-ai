@@ -83,7 +83,7 @@ def info_json(info: MoveInfo | None) -> dict[str, Any] | None:
     if info is None:
         return None
     return {"score": info.score, "depth": info.depth, "nodes": info.nodes, "seconds": info.seconds, "pv": info.pv,
-            "win_in": info.win_in}
+            "win_in": info.win_in, "comment": info.comment}
 
 
 # ---------- 完全解析の表（裏で読み込む）----------

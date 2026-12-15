@@ -13,7 +13,7 @@ from dobutsu.arena import parse_agent_spec, play_game, run_match  # noqa: E402
 FAST_PARAMS = {"minimax": {"depth": 2}, "alphabeta": {"depth": 3}, "alphazero": {"simulations": 16}, "alphago": {"simulations": 16}}
 
 
-@pytest.mark.parametrize("kind", [k for k in AGENTS if k not in NEEDS_PERFECT_TABLE])  # 表が要るAIは test_perfect.py で
+@pytest.mark.parametrize("kind", [k for k in AGENTS if k not in NEEDS_PERFECT_TABLE | {"llm"}])  # 表が要るAIは test_perfect.py、LLM は test_llm_agent.py で
 def test_agents_return_legal_moves(kind):
     agent = create_agent(kind, **FAST_PARAMS.get(kind, {}))
     rng = random.Random(0)

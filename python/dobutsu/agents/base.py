@@ -20,6 +20,7 @@ class MoveInfo:
     nodes: int | None = None  # 探索した局面数
     seconds: float | None = None
     pv: list[str] = field(default_factory=list)  # 読み筋
+    comment: str | None = None  # AI のひとこと（LLM が答えた理由など）
     win_in: int | None = None  # 勝ちを読み切ったときの、決着までの手数（強化学習AIの MCTS-Solver）
 
 

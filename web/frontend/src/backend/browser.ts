@@ -7,6 +7,7 @@ import type {
 } from "../types";
 
 import { cmp, moveValue, type ChildInfo } from "./perfectRank";
+import { llmThink } from "../llm";
 import { PERFECT_DATA_URL, childValues, decodeValue, describeOutcome, positionValue, selectPerfectDirect } from "./perfectDirect";
 // 強化学習AIの重み（python -m dobutsu.rl.export で書き出したもの）。ビルドでサイトにコピーされ、その URL が入る
 import azModelUrl from "../../../../models/alphazero_dobutsu.bin?url";
@@ -79,6 +80,13 @@ const AGENTS: AgentSpec[] = [
     needs_perfect_table: false, available: true,
   },
   {
+    kind: "llm", label: "LLM（言語モデル）",
+    description: "局面を文章で渡し、Claude（言語モデル）に手と理由を答えさせる。強くはないが、理由を言葉で説明する。あなた自身の API キーで動き、1手ごとに料金がかかる（キーはこのブラウザにだけ保存）。",
+    params: [{ name: "smart", label: "賢いモデルを使う（料金が上がる）", type: "bool" as const, default: false, min: null, max: null, step: null },
+      { name: "max_calls", label: "1局で呼ぶ回数の上限", type: "int", default: 60, min: 1, max: 300, step: 1 }],
+    needs_perfect_table: false, available: true,
+  },
+  {
     kind: "alphazero", label: "AlphaZero型（強化学習）",
     description: "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い（そのぶん時間がかかる）。",
     params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 },
@@ -135,6 +143,13 @@ const KYOTO_AGENTS: AgentSpec[] = [
     needs_perfect_table: false, available: true,
   },
   {
+    kind: "llm", label: "LLM（言語モデル）",
+    description: "局面を文章で渡し、Claude（言語モデル）に手と理由を答えさせる。強くはないが、理由を言葉で説明する。あなた自身の API キーで動き、1手ごとに料金がかかる（キーはこのブラウザにだけ保存）。",
+    params: [{ name: "smart", label: "賢いモデルを使う（料金が上がる）", type: "bool" as const, default: false, min: null, max: null, step: null },
+      { name: "max_calls", label: "1局で呼ぶ回数の上限", type: "int", default: 60, min: 1, max: 300, step: 1 }],
+    needs_perfect_table: false, available: true,
+  },
+  {
     kind: "alphazero", label: "AlphaZero型（強化学習）",
     description: "自己対戦だけで学んだニューラルネットの直感で、決めた回数だけ先を読む。読む回数が多いほど強い（そのぶん時間がかかる）。",
     params: [{ name: "simulations", label: "読む回数", type: "int", default: 200, min: 1, max: 1600, step: 1 },
@@ -142,6 +157,9 @@ const KYOTO_AGENTS: AgentSpec[] = [
     needs_perfect_table: false, available: true,
   },
 ];
+
+/** 対局ごとに LLM を呼んだ回数（料金の上限のため） */
+const llmCalls = new WeakMap<object, number>();
 const agentsOf = (v: Variant) => (v === "kyoto" ? KYOTO_AGENTS : AGENTS);
 const method = (v: Variant, m: "state" | "think" | "analyze"): Method => (v === "kyoto" ? `kyoto_${m}` : m);
 
@@ -153,6 +171,7 @@ function agentName(p: PlayerSpec): string {
     case "minimax": return `minimax(d${d ?? 3})`;
     case "alphabeta": return t > 0 ? `alphabeta(${t}s)` : `alphabeta(d${d ?? 6})`;
     case "teacher": return `teacher(${Math.round(Number(p.params?.accuracy ?? 0.7) * 100)}%,d${p.params?.depth ?? 3})`;
+    case "llm": return `llm(${p.params?.smart === true ? "sonnet" : "haiku"})`;
     case "mcts": return `mcts(${Number(p.params?.simulations ?? 1000)}回${p.params?.solver === false ? "・Solverなし" : ""})`;
     case "alphazero":
     case "alphago":
@@ -264,6 +283,16 @@ async function runAi(s: Session) {
           // 表にない局面（手加減AIがライオンを取らなかった後など）は、AlphaBeta に任せる
           r = await engine().ai.call<AiInfo & { move?: string; error?: string }>("think", s.start, moves, "alphabeta", 8, 0);
         }
+      } else if (p.kind === "llm") {
+        // 1局で LLM を呼ぶ回数に上限を設け、料金が上がりすぎないようにする
+        const used = llmCalls.get(s) ?? 0;
+        if (used >= Number(p.params?.max_calls ?? 60)) {
+          r = { score: null, depth: null, nodes: null, seconds: 0, pv: [], error: `LLM を呼ぶ回数が1局の上限（${Number(p.params?.max_calls ?? 60)}回）に達しました` };
+        } else {
+          llmCalls.set(s, used + 1);
+          const a = await llmThink(s.variant, s.engine!.position.sfen, s.engine!.legal_moves, p.params?.smart === true);
+          r = { score: null, depth: null, nodes: null, seconds: a.seconds, pv: a.move ? [a.move] : [], move: a.move, error: a.error, comment: a.comment };
+        }
       } else if (p.kind === "mcts") {
         r = await engine().ai.call<AiInfo & { move?: string; error?: string }>(
           "mcts_think", s.variant === "kyoto" ? 1 : 0, s.start, s.moves.join(" "),
@@ -289,7 +318,7 @@ async function runAi(s: Session) {
       }
       s.moves.push(r.move);
       s.aiInfo.push({ score: r.score, depth: r.depth, nodes: r.nodes, seconds: r.seconds, pv: r.pv,
-        win_in: r.proof === 1 ? r.dist ?? null : null });
+        win_in: r.proof === 1 ? r.dist ?? null : null, comment: r.comment ?? null });
       s.version++;
       s.thinking = false;
       await refresh(s);

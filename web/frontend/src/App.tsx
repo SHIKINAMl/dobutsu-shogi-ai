@@ -302,6 +302,7 @@ export default function App() {
                   {lastInfo.win_in ? `・${lastInfo.win_in}手で勝ちを読み切り` : ""}
                 </p>
               ) : null}
+              {lastInfo?.comment ? <p className="muted small ai-info">{viewPly}手目のAIのひとこと：「{lastInfo.comment}」</p> : null}
               {game.error && <p className="error">{game.error}</p>}
             </>
           ) : (

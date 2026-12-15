@@ -37,6 +37,8 @@ export interface AiInfo {
   pv: string[];
   /** 強化学習AI（MCTS-Solver）が勝ちを読み切ったときの、決着までの手数 */
   win_in?: number | null;
+  /** AI のひとこと（LLM が答えた理由など） */
+  comment?: string | null;
 }
 
 export interface GameState {
